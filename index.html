@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tree Climb — v0.3 (live)</title>
+<style>
+  :root{
+    --bark:#3a2a20;
+    --bark-dark:#241a14;
+    --leaf:#3f6b3a;
+    --leaf-dark:#274a24;
+    --sky-top:#1c2b3a;
+    --sky-bot:#3a5068;
+    --paper:#f4ecd8;
+    --ember:#d97757;
+    --char:#e8c15a;
+    --chat:#7fb0d9;
+    --ink:#241a14;
+    --danger:#ffd23f;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    width:100vw;height:100vh;
+    background:#0d0f14;
+    font-family:'Courier New',monospace;
+    color:var(--paper);
+    overflow:hidden;
+  }
+
+  /* ---- Tela de configuração inicial (chave de API / offline) ---- */
+  #setup-overlay{
+    position:fixed;inset:0;z-index:1000;
+    background:radial-gradient(circle at 50% 20%, #24344a, #0d0f14 70%);
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .setup-card{
+    width:100%;max-width:480px;
+    background:#1c1712;
+    border:2px solid var(--ember);
+    border-radius:14px;
+    padding:26px 28px;
+    box-shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  .setup-card h1{margin:0 0 6px;font-size:22px;color:var(--char);}
+  .setup-sub{margin:0 0 18px;font-size:12px;line-height:1.5;opacity:.85;}
+  .setup-label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--ember);margin:14px 0 5px;}
+  .setup-input-row{display:flex;gap:6px;}
+  #setup-api-key, #setup-video-id{
+    width:100%;background:#0d0f14;border:1px solid rgba(255,255,255,.25);color:var(--paper);
+    font-family:inherit;font-size:13px;border-radius:6px;padding:9px 10px;box-sizing:border-box;
+  }
+  #setup-toggle-key{
+    flex-shrink:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);
+    color:var(--paper);border-radius:6px;width:38px;cursor:pointer;font-size:14px;
+  }
+  #setup-toggle-key:hover{background:rgba(255,255,255,.16);}
+  #setup-status{min-height:34px;font-size:11.5px;line-height:1.5;margin-top:12px;color:var(--char);}
+  #setup-status.err{color:#ff9d85;}
+  .setup-actions{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+  #setup-connect-btn{
+    background:var(--ember);border:none;color:var(--ink);font-family:inherit;font-weight:bold;
+    font-size:13px;padding:11px;border-radius:8px;cursor:pointer;transition:.12s;
+  }
+  #setup-connect-btn:hover{filter:brightness(1.1);}
+  #setup-connect-btn:disabled{opacity:.55;cursor:wait;}
+  #setup-offline-btn{
+    background:transparent;border:1px solid rgba(255,255,255,.3);color:var(--paper);
+    font-family:inherit;font-size:12.5px;padding:10px;border-radius:8px;cursor:pointer;transition:.12s;
+  }
+  #setup-offline-btn:hover{background:rgba(255,255,255,.08);}
+  .setup-note{font-size:9.5px;line-height:1.5;opacity:.55;margin:16px 0 0;}
+
+  /* ---- Menu inicial (depois da tela de configuração, antes de escalar) ---- */
+  #menu-overlay{
+    position:fixed;inset:0;z-index:999;
+    background:radial-gradient(circle at 50% 15%, #24344a, #0d0f14 70%);
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .menu-card{
+    width:100%;max-width:480px;max-height:88vh;overflow-y:auto;
+    background:#1c1712;
+    border:2px solid var(--char);
+    border-radius:14px;
+    padding:26px 28px;
+    box-shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  .menu-card h1{margin:0 0 6px;font-size:22px;color:var(--char);}
+  .menu-sub{margin:0 0 16px;font-size:12px;opacity:.85;}
+  .menu-section{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1);}
+  .menu-section h3{margin:0 0 8px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--ember);}
+  .menu-text{font-size:11.5px;line-height:1.6;opacity:.9;margin:0 0 8px;}
+  .menu-controls{opacity:.75;font-size:10.5px;}
+  #menu-villain-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;}
+  .menu-score-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .menu-score-table td{padding:7px 10px;background:rgba(255,255,255,.05);}
+  .menu-score-table tr:first-child td{border-radius:6px 6px 0 0;color:var(--char);font-weight:bold;}
+  .menu-score-table tr:last-child td{border-radius:0 0 6px 6px;color:var(--chat);font-weight:bold;}
+  .menu-score-table td:last-child{text-align:right;font-size:16px;}
+  #menu-villain-list li{display:flex;justify-content:space-between;background:rgba(255,255,255,.05);padding:5px 9px;border-radius:5px;font-size:11px;}
+  #menu-start-btn{
+    width:100%;background:var(--ember);border:none;color:var(--ink);font-family:inherit;font-weight:bold;
+    font-size:14px;padding:13px;border-radius:8px;cursor:pointer;transition:.12s;
+  }
+  #menu-start-btn:hover{filter:brightness(1.1);transform:translateY(-1px);}
+
+  /* ---- Stage: broadcast (public) | divider | panel (streamer only) ---- */
+  #stage{
+    display:flex;
+    width:100vw;height:100vh;
+  }
+  #broadcast{
+    flex:0 0 75%;
+    max-width:75%;
+    height:100%;
+    display:flex;
+    overflow:hidden;
+    background:#0d0f14;
+  }
+  #divider{
+    width:4px;flex-shrink:0;
+    background:repeating-linear-gradient(180deg,var(--ember) 0 10px,var(--bark-dark) 10px 20px);
+  }
+  #panel{
+    flex:1 1 auto;
+    height:100%;
+    overflow-y:auto;
+    background:#14100c;
+    padding:14px;
+    box-sizing:border-box;
+    display:flex;flex-direction:column;gap:12px;
+    font-size:12px;
+  }
+  #panel{
+    background-image:repeating-linear-gradient(180deg, rgba(255,255,255,.015) 0px, rgba(255,255,255,.015) 1px, transparent 1px, transparent 3px), linear-gradient(180deg,#14100c,#181310);
+  }
+  #panel h2{margin:0;font-size:13px;letter-spacing:1px;color:var(--ember);}
+  .panel-header-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .rec-pill{
+    display:inline-flex;align-items:center;gap:5px;
+    background:rgba(217,119,87,.12);border:1px solid rgba(217,119,87,.5);
+    color:var(--ember);font-size:9px;font-weight:bold;letter-spacing:.5px;
+    padding:3px 8px;border-radius:20px;
+  }
+  .rec-dot{width:6px;height:6px;border-radius:50%;background:var(--ember);animation:recPulse 1.4s ease-in-out infinite;}
+  @keyframes recPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.7);}}
+  .panel-note{font-size:10px;opacity:.6;line-height:1.4;margin:0;}
+  .panel-block{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-left:2px solid rgba(217,119,87,.4);border-radius:8px;padding:10px;}
+  .panel-block h3{margin:0 0 8px;font-size:10px;letter-spacing:.6px;color:var(--char);text-transform:uppercase;}
+  .panel-block textarea,.panel-block input,.panel-block select{
+    width:100%;background:#0d0f14;border:1px solid rgba(255,255,255,.2);color:var(--paper);
+    font-family:inherit;font-size:12px;border-radius:5px;padding:6px 8px;box-sizing:border-box;resize:vertical;
+  }
+  .panel-row{display:flex;gap:6px;margin-top:6px;}
+  .panel-row select{flex:0 0 66px;}
+  .panel-row button,.panel-block > button{
+    background:var(--ember);border:none;color:var(--ink);font-family:inherit;font-weight:bold;
+    font-size:11px;padding:8px 10px;border-radius:6px;cursor:pointer;transition:.12s;width:100%;
+  }
+  .panel-row button:hover,.panel-block > button:hover{filter:brightness(1.1);transform:translateY(-1px);}
+  .panel-block > button + button{margin-top:6px;}
+  .panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .panel-grid button{
+    background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2);color:var(--paper);
+    font-family:inherit;font-size:10px;padding:8px 6px;border-radius:6px;cursor:pointer;text-align:left;
+  }
+  .panel-grid button:hover{background:rgba(255,255,255,.14);}
+  .panel-hint{font-size:9px;opacity:.55;margin:6px 0 0;line-height:1.4;}
+  .panel-label-sm{display:block;font-size:9.5px;opacity:.7;margin:8px 0 3px;}
+  #tts-voice{margin-bottom:2px;}
+  input[type="range"]{width:100%;accent-color:var(--ember);}
+  #ghost-status{font-size:11px;opacity:.85;line-height:1.5;margin:0;}
+  #villain-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;}
+  #villain-list li{display:flex;justify-content:space-between;background:rgba(255,255,255,.05);padding:4px 8px;border-radius:5px;font-size:11px;}
+  .villain-name{color:var(--chat);}
+  .villain-pts{opacity:.8;}
+  .villain-empty{opacity:.5;font-style:italic;}
+  #mute-btn.is-muted{background:rgba(0,0,0,.35);color:var(--paper);border:1px solid rgba(255,255,255,.3);}
+
+  @media (max-width:760px){
+    #stage{flex-direction:column;}
+    #broadcast{flex:1 1 auto;max-width:100%;height:62%;}
+    #divider{width:100%;height:4px;}
+    #panel{flex:1 1 auto;height:38%;}
+  }
+
+  /* ---- Game card (public side) ---- */
+  #wrap{
+    width:100%;height:100%;
+    display:flex;flex-direction:column;
+    border:4px solid var(--bark-dark);
+    background:var(--sky-top);
+    box-shadow:0 0 0 2px var(--ink);
+    image-rendering:pixelated;
+  }
+  /* ---- HUD (top red banner) ---- */
+  #hud{
+    background:linear-gradient(180deg,#5c2018,#3a120c);
+    border-bottom:4px solid var(--bark-dark);
+    padding:10px 16px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:13px;letter-spacing:.5px;
+    flex-shrink:0;
+  }
+  .score-block{display:flex;flex-direction:column;gap:2px;min-width:170px;}
+  .score-block.right{align-items:flex-end;text-align:right;}
+  .score-label{font-size:10px;opacity:.75;text-transform:uppercase;}
+  .score-val{font-size:22px;font-weight:bold;}
+  .score-val.char{color:var(--char);}
+  .score-val.chat{color:var(--chat);}
+  #objective{font-size:11px;text-align:center;opacity:.85;max-width:260px;line-height:1.4;}
+  #time-indicator{margin-top:2px;font-size:11px;color:var(--paper);opacity:.85;font-weight:bold;}
+  #time-indicator.time-warning{color:#ff9d85;animation:recPulse 1s ease-in-out infinite;}
+  #combo-indicator{margin-top:4px;font-size:10px;color:var(--char);min-height:12px;font-weight:bold;}
+  #buff-badges{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:3px;min-height:16px;}
+  .buff-badge{
+    background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.25);
+    border-radius:10px;padding:1px 7px;font-size:9.5px;white-space:nowrap;
+  }
+  .buff-badge.debuff{border-color:rgba(255,120,90,.5);color:#ffb199;}
+
+  /* ---- Main play area: shop | tree | shop ---- */
+  #playzone{
+    display:grid;
+    grid-template-columns:150px 1fr 150px;
+    flex:1;min-height:0;
+    transition:grid-template-columns .28s ease;
+  }
+  .shop{
+    background:repeating-linear-gradient(45deg,#4a3a1f,#4a3a1f 8px,#40320f 8px,#40320f 16px);
+    border-right:4px solid var(--bark-dark);
+    display:flex;flex-direction:column;
+    padding:10px;
+    font-size:11px;
+    overflow-y:auto;
+  }
+  .shop.right{border-right:none;border-left:4px solid var(--bark-dark);}
+  .shop-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .shop h3{margin:0;font-size:12px;letter-spacing:1px;}
+  .shop.left h3{color:var(--char);}
+  .shop.right h3{color:var(--chat);}
+  .shop-toggle{
+    background:rgba(0,0,0,.35);
+    border:1px solid rgba(255,255,255,.3);
+    color:var(--paper);
+    font-family:inherit;font-size:11px;
+    width:22px;height:22px;line-height:1;
+    border-radius:5px;cursor:pointer;flex-shrink:0;
+    transition:.12s;
+  }
+  .shop-toggle:hover{background:rgba(255,255,255,.18);transform:scale(1.08);}
+  .shop-body{display:flex;flex-direction:column;flex:1;min-height:0;}
+  .shop-items{flex:1;min-height:0;overflow-y:auto;padding-right:3px;}
+  .shop-items::-webkit-scrollbar{width:6px;}
+  .shop-items::-webkit-scrollbar-thumb{background:var(--ember);border-radius:3px;}
+  .shop-items::-webkit-scrollbar-track{background:rgba(0,0,0,.2);}
+  .shop.closed .shop-body{display:none;}
+  .shop.closed{padding-bottom:10px;padding-left:4px;padding-right:4px;}
+  .shop.closed h3{display:none;}
+  .shop.closed .shop-header{justify-content:center;}
+  .shop-item{
+    background:rgba(0,0,0,.35);
+    border:2px solid rgba(255,255,255,.15);
+    padding:7px 8px;margin-bottom:6px;border-radius:6px;
+    cursor:pointer;transition:.12s;
+  }
+  .shop-item:hover{border-color:var(--paper);transform:translateY(-1px);}
+  .shop-item:active{transform:translateY(1px);}
+  .shop-item.selected{box-shadow:0 0 0 2px var(--char),0 2px 6px rgba(0,0,0,.4);}
+  .shop.right .shop-item.selected{box-shadow:0 0 0 2px var(--chat),0 2px 6px rgba(0,0,0,.4);}
+  .shop-item.unaffordable{opacity:.45;}
+  .shop-item.unaffordable .cost{color:#ff9d85;}
+  .shop-item .name{font-weight:bold;}
+  .shop-item .cost{opacity:.7;font-size:10px;}
+  .shop-hint{flex-shrink:0;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12);font-size:10px;opacity:.6;line-height:1.4;}
+
+  #tree-area{
+    position:relative;
+    background:linear-gradient(180deg,var(--sky-top),var(--sky-bot));
+    overflow:hidden;
+  }
+  @keyframes shakeKey{
+    0%{transform:translate(0,0);}
+    20%{transform:translate(-6px,4px);}
+    40%{transform:translate(5px,-5px);}
+    60%{transform:translate(-4px,-3px);}
+    80%{transform:translate(6px,3px);}
+    100%{transform:translate(0,0);}
+  }
+  #tree-area.shake{animation:shakeKey .35s ease;}
+  canvas{display:block;width:100%;height:100%;}
+
+  #vote-banner{
+    position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    background:rgba(20,14,10,.9);
+    border:2px solid var(--ember);
+    padding:8px 16px;border-radius:8px;
+    text-align:center;font-size:11px;min-width:240px;
+    box-shadow:0 4px 14px rgba(0,0,0,.4);
+  }
+  #vote-title{color:var(--ember);font-weight:bold;letter-spacing:1px;margin-bottom:5px;min-height:14px;}
+  .winner-name{color:var(--char);}
+  #vote-bar-bg{background:#2a2018;height:6px;border-radius:3px;overflow:hidden;margin:4px 0 7px;}
+  #vote-bar{height:100%;background:var(--ember);width:100%;transition:width .1s linear;}
+  #vote-options{display:flex;gap:6px;justify-content:center;}
+  .vote-opt{
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.25);
+    color:var(--paper);
+    font-family:inherit;font-size:10px;
+    padding:5px 9px;border-radius:14px;cursor:pointer;
+    display:flex;align-items:center;gap:5px;
+    transition:.12s;
+  }
+  .vote-opt:hover{background:rgba(255,255,255,.2);transform:translateY(-1px);}
+  .vote-opt .n{color:var(--chat);font-weight:bold;}
+  .vote-key{
+    background:var(--ember);color:var(--ink);
+    width:15px;height:15px;border-radius:50%;
+    font-size:9px;font-weight:bold;
+    display:inline-flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+
+  /* ---- Corvo gigante (milestone event) banner ---- */
+  #crow-banner{
+    position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    background:rgba(20,14,10,.95);
+    border:2px solid var(--danger);
+    padding:9px 18px;border-radius:8px;
+    text-align:center;font-size:11px;min-width:270px;
+    box-shadow:0 4px 16px rgba(0,0,0,.55);
+    display:none;
+  }
+  #crow-title{color:var(--danger);font-weight:bold;margin-bottom:5px;letter-spacing:.5px;}
+  #crow-bar-bg{background:#2a2018;height:8px;border-radius:4px;overflow:hidden;margin:5px 0;}
+  #crow-bar{height:100%;background:var(--danger);width:0%;transition:width .06s linear;}
+  #crow-sub{font-size:10px;opacity:.85;}
+
+  /* ---- Height stat bar ---- */
+  #statbar{
+    background:var(--bark);
+    border-top:4px solid var(--bark-dark);
+    border-bottom:4px solid var(--bark-dark);
+    padding:8px 16px;
+    display:flex;align-items:center;gap:12px;
+    font-size:11px;
+    flex-shrink:0;
+  }
+  .stat{display:flex;flex-direction:column;min-width:100px;}
+  .stat.right{align-items:flex-end;text-align:right;}
+  .stat-label{font-size:9px;opacity:.75;text-transform:uppercase;}
+  .stat-val{font-size:15px;font-weight:bold;color:var(--paper);}
+  #height-bar-bg{
+    flex:1;background:#2a2018;height:10px;border-radius:5px;
+    overflow:hidden;border:1px solid rgba(255,255,255,.15);
+  }
+  #height-bar{height:100%;background:linear-gradient(90deg,var(--char),var(--ember));width:0%;transition:width .2s;}
+  #reset-btn{
+    background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);
+    color:var(--paper);font-family:inherit;font-size:10px;
+    padding:5px 10px;border-radius:14px;cursor:pointer;display:none;
+  }
+  #reset-btn:hover{background:rgba(255,255,255,.15);}
+
+  /* ---- Ghost / revanche strip ---- */
+  #ghostbar{
+    background:#20180f;border-bottom:2px solid var(--bark-dark);
+    padding:5px 16px;text-align:center;font-size:10px;opacity:.9;flex-shrink:0;
+  }
+
+  /* ---- Dialogue box ---- */
+  #dialogue{
+    background:var(--bark-dark);
+    border-top:4px solid var(--bark);
+    display:flex;align-items:center;gap:12px;
+    padding:10px 16px;min-height:64px;
+    flex-shrink:0;
+  }
+  #portrait{
+    width:42px;height:42px;flex-shrink:0;
+    background:var(--char);
+    border:2px solid var(--ink);
+    border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;
+    transition:.15s;
+  }
+  @keyframes portraitPop{0%{transform:scale(.7) rotate(-6deg);}55%{transform:scale(1.12) rotate(3deg);}100%{transform:scale(1) rotate(0);}}
+  #portrait.pop{animation:portraitPop .3s ease-out;}
+  #dtext{font-size:13px;line-height:1.4;flex:1;}
+  #dtext .who{color:var(--char);font-weight:bold;}
+
+  /* ---- Controls footer ---- */
+  #controls{
+    background:#161311;
+    padding:6px 16px;font-size:10px;opacity:.65;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;
+    flex-shrink:0;
+  }
+</style>
+</head>
+<body>
+
+<div id="setup-overlay">
+  <div class="setup-card">
+    <h1>🌳 Tree Climb</h1>
+    <p class="setup-sub">Antes de começar, você pode conectar no chat da sua live do YouTube — ou pular e jogar offline pra testar.</p>
+
+    <label class="setup-label" for="setup-api-key">Chave de API do YouTube (YouTube Data API v3)</label>
+    <div class="setup-input-row">
+      <input type="password" id="setup-api-key" placeholder="Cole sua chave de API aqui" autocomplete="off" spellcheck="false" />
+      <button type="button" id="setup-toggle-key" title="Mostrar/ocultar chave">👁</button>
+    </div>
+
+    <label class="setup-label" for="setup-video-id">Link ou ID da sua live no YouTube</label>
+    <input type="text" id="setup-video-id" placeholder="https://www.youtube.com/watch?v=... ou só o ID" autocomplete="off" spellcheck="false" />
+
+    <div id="setup-status"></div>
+
+    <div class="setup-actions">
+      <button id="setup-connect-btn">🔴 Conectar ao chat do YouTube</button>
+      <button id="setup-offline-btn">🎮 Jogar offline (sem chave)</button>
+    </div>
+
+    <p class="setup-note">
+      A chave fica só na memória deste navegador enquanto a aba estiver aberta — não é salva em nenhum arquivo,
+      não vai pro código do jogo e some se você fechar a aba. Pra isso funcionar de verdade, o jogo precisa estar
+      hospedado (ex: GitHub Pages) — abrindo o arquivo .html direto do computador, o navegador costuma bloquear
+      esse tipo de conexão.
+    </p>
+  </div>
+</div>
+
+<div id="menu-overlay" style="display:none;">
+  <div class="menu-card">
+    <h1>🌳 Tree Climb</h1>
+    <p id="menu-connection-status" class="menu-sub">⚪ Modo offline</p>
+
+    <div class="menu-section">
+      <h3>Placar geral (você vs chat)</h3>
+      <table class="menu-score-table">
+        <tr><td>🧗 Você</td><td id="menu-score-char">0</td></tr>
+        <tr><td>💬 Chat</td><td id="menu-score-chat">0</td></tr>
+      </table>
+    </div>
+
+    <div class="menu-section">
+      <h3>Placar da última sessão</h3>
+      <p id="menu-ghost-text" class="menu-text">Carregando...</p>
+      <ol id="menu-villain-list"><li class="villain-empty">Nenhum registro salvo ainda.</li></ol>
+    </div>
+
+    <div class="menu-section">
+      <h3>Como jogar</h3>
+      <p class="menu-text menu-controls">
+        ← → trocam de lado do tronco (e desviam de perigos!) · ↑↓ / W S ajustam a velocidade (ou navegam a loja aberta) · A / D abrem e fecham as lojas ·
+        P / Ç confirmam a compra selecionada · 1 / 2 / 3 votam nos perigos.
+      </p>
+    </div>
+
+    <button id="menu-start-btn">🧗 Começar a escalada</button>
+  </div>
+</div>
+
+<div id="stage">
+  <div id="broadcast">
+    <div id="wrap">
+
+      <div id="hud">
+        <div class="score-block">
+          <span class="score-label">Personagem</span>
+          <span class="score-val char" id="score-char">0</span>
+        </div>
+        <div id="objective">
+          Personagem sobe. Chat derruba. Quem aguenta mais?
+          <div id="time-indicator"></div>
+          <div id="combo-indicator"></div>
+          <div id="buff-badges"></div>
+        </div>
+        <div class="score-block right">
+          <span class="score-label">Chat</span>
+          <span class="score-val chat" id="score-chat">0</span>
+        </div>
+      </div>
+
+      <div id="playzone">
+        <div class="shop left" id="shop-char">
+          <div class="shop-header">
+            <h3>LOJA DO PERSONAGEM</h3>
+            <button class="shop-toggle" id="toggle-shop-char">▾</button>
+          </div>
+          <div class="shop-body">
+            <div class="shop-items">
+              <div class="shop-item" data-buy="jump">
+                <div class="name">⬆ Pulo maior</div>
+                <div class="cost">3 pts · sobe mais rápido</div>
+              </div>
+              <div class="shop-item" data-buy="grip">
+                <div class="name">✋ Mais firmeza</div>
+                <div class="cost">3 pts · resiste a galhos</div>
+              </div>
+              <div class="shop-item" data-buy="shield">
+                <div class="name">🛡 Escudo</div>
+                <div class="cost">4 pts · bloqueia o próximo golpe</div>
+              </div>
+              <div class="shop-item" data-buy="rope">
+                <div class="name">🪢 Corda de segurança</div>
+                <div class="cost">3 pts · cai bem menos ao esgotar a resistência</div>
+              </div>
+              <div class="shop-item" data-buy="adrenaline">
+                <div class="name">⚡ Adrenalina</div>
+                <div class="cost">3 pts · impulso instantâneo de altura</div>
+              </div>
+              <div class="shop-item" data-buy="allyBird">
+                <div class="name">🐦 Pássaro aliado</div>
+                <div class="cost">4 pts · estica a próxima votação</div>
+              </div>
+              <div class="shop-item" data-buy="doublePoints">
+                <div class="name">✨ Ponto em dobro</div>
+                <div class="cost">5 pts · pontos em dobro por um tempo</div>
+              </div>
+            </div>
+            <div class="shop-hint">Pressione <b>P</b> pra confirmar · <b>A</b> abre/fecha a loja · role pra ver mais.</div>
+          </div>
+        </div>
+
+        <div id="tree-area">
+          <canvas id="game" width="600" height="420"></canvas>
+          <div id="vote-banner">
+            <div id="vote-title">VOTAÇÃO DO CHAT · <span id="vote-timer">10</span>s</div>
+            <div id="vote-bar-bg"><div id="vote-bar"></div></div>
+            <div id="vote-options"></div>
+          </div>
+          <div id="crow-banner">
+            <div id="crow-title">🐦‍⬛ CORVO GIGANTE! Aperte E repetidamente!</div>
+            <div id="crow-bar-bg"><div id="crow-bar"></div></div>
+            <div id="crow-sub">0 / 8 · 4.5s</div>
+          </div>
+        </div>
+
+        <div class="shop right" id="shop-chat">
+          <div class="shop-header">
+            <button class="shop-toggle" id="toggle-shop-chat">▾</button>
+            <h3>LOJA DO CHAT</h3>
+          </div>
+          <div class="shop-body">
+            <div class="shop-items">
+              <div class="shop-item" data-buy="branch">
+                <div class="name">🌿 Galho</div>
+                <div class="cost">2 pts · mira um lado só, dá pra desviar</div>
+              </div>
+              <div class="shop-item" data-buy="wind">
+                <div class="name">💨 Vento</div>
+                <div class="cost">2 pts · mira um lado só, dá pra desviar</div>
+              </div>
+              <div class="shop-item" data-buy="ice">
+                <div class="name">🧊 Casca de gelo</div>
+                <div class="cost">3 pts · mira um lado, deixa a escalada lenta</div>
+              </div>
+              <div class="shop-item" data-buy="invert">
+                <div class="name">🔀 Controles trocados</div>
+                <div class="cost">4 pts · mira um lado, inverte ←/→ por um tempo</div>
+              </div>
+              <div class="shop-item" data-buy="bees">
+                <div class="name">🐝 Enxame de abelhas</div>
+                <div class="cost">3 pts · mira um lado, precisa espantar apertando E</div>
+              </div>
+              <div class="shop-item" data-buy="branchBoth">
+                <div class="name">🌿🌿 Galho (dois lados)</div>
+                <div class="cost">5 pts · atinge os dois lados, não dá pra desviar</div>
+              </div>
+              <div class="shop-item" data-buy="windBoth">
+                <div class="name">💨💨 Vento (dois lados)</div>
+                <div class="cost">5 pts · atinge os dois lados, não dá pra desviar</div>
+              </div>
+              <div class="shop-item" data-buy="block">
+                <div class="name">🚧 Galho bloqueador</div>
+                <div class="cost">3 pts · trava o lado atual</div>
+              </div>
+              <div class="shop-item" data-buy="grow">
+                <div class="name">🌳 Aumentar árvore</div>
+                <div class="cost">4 pts · +40m pra escalar</div>
+              </div>
+              <div class="shop-item" data-buy="squirrel">
+                <div class="name">🐿 Esquilo ladrão</div>
+                <div class="cost">4 pts · rouba pontos do Personagem</div>
+              </div>
+              <div class="shop-item" data-buy="owl">
+                <div class="name">🦉 Coruja assustadora</div>
+                <div class="cost">3 pts · apressa a próxima votação</div>
+              </div>
+              <div class="shop-item" data-buy="storm">
+                <div class="name">🌩 Tempestade</div>
+                <div class="cost">8 pts · vários perigos de uma vez</div>
+              </div>
+            </div>
+            <div class="shop-hint">Pressione <b>Ç</b> pra confirmar · <b>D</b> abre/fecha a loja · role pra ver mais.</div>
+          </div>
+        </div>
+      </div>
+
+
+      <div id="statbar">
+        <div class="stat">
+          <span class="stat-label">Altura atual</span>
+          <span class="stat-val" id="stat-height">0m</span>
+        </div>
+        <div id="height-bar-bg"><div id="height-bar"></div></div>
+        <div class="stat right">
+          <span class="stat-label">Altura da árvore</span>
+          <span class="stat-val" id="stat-limit">0m</span>
+        </div>
+        <button id="reset-btn">🔁 Jogar de novo</button>
+      </div>
+
+      <div id="ghostbar">
+        <span id="ghost-text">🎯 Carregando o fantasma da sessão anterior...</span>
+      </div>
+
+      <div id="dialogue">
+        <div id="portrait">🙂</div>
+        <div id="dtext"><span class="who">Personagem:</span> Bora subir essa árvore!</div>
+      </div>
+
+      <div id="controls">
+        <span>← → : lado do tronco · ↑↓/W/S : velocidade (ou navega a loja aberta) · A/D : abre-fecha lojas · P/Ç : confirma compra</span>
+        <span>1·2·3 : vota no chat · E : espanta o corvo gigante quando ele aparecer</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="divider"></div>
+
+  <div id="panel">
+    <div class="panel-header-row">
+      <h2>PAINEL DO STREAMER</h2>
+      <span class="rec-pill"><span class="rec-dot"></span>NÃO VAI AO AR</span>
+    </div>
+    <p class="panel-note">Corte esta coluna no OBS/PRISM exatamente na linha do divisor à esquerda.</p>
+
+    <div class="panel-block">
+      <h3>Conexão com o YouTube</h3>
+      <p id="yt-status-panel">⚪ Jogando offline (votos manuais)</p>
+      <button id="yt-disconnect-btn" style="display:none;">Desconectar e voltar ao offline</button>
+    </div>
+
+    <div class="panel-block">
+      <h3>Fala do Personagem</h3>
+      <textarea id="dialogue-input" rows="2" placeholder="Digite o que o Personagem vai dizer... (Enter envia)"></textarea>
+      <div class="panel-row">
+        <select id="dialogue-face">
+          <option value="🙂">🙂</option>
+          <option value="😅">😅</option>
+          <option value="😖">😖</option>
+          <option value="😤">😤</option>
+          <option value="😩">😩</option>
+          <option value="😱">😱</option>
+          <option value="💪">💪</option>
+          <option value="🧗">🧗</option>
+          <option value="😌">😌</option>
+          <option value="😵">😵</option>
+          <option value="🏆">🏆</option>
+          <option value="🤕">🤕</option>
+          <option value="😡">😡</option>
+          <option value="😨">😨</option>
+          <option value="🙌">🙌</option>
+        </select>
+        <button id="send-dialogue">Enviar fala</button>
+      </div>
+      <p class="panel-hint">Enquanto essa caixa está focada, as setas digitam texto em vez de mexer no jogo (dá pra escrever e jogar ao mesmo tempo, mas não com a mesma tecla). Enter envia e já devolve o controle · Esc cancela sem enviar.</p>
+    </div>
+
+    <div class="panel-block">
+      <h3>Atacante atual (modo offline)</h3>
+      <input id="attacker-name" placeholder="nome de quem mandou o comando" />
+      <p class="panel-hint">Só usado quando você não está conectado ao YouTube: antes de forçar um evento ou comprar na loja do chat, esses pontos vão pro placar de vilões usando esse nome (em branco = "Chat"). Quando conectado ao chat de verdade, o nome de quem votou é usado automaticamente.</p>
+    </div>
+
+    <div class="panel-block">
+      <h3>Forçar evento (backup manual)</h3>
+      <div class="panel-grid">
+        <button data-force="branch">🌿 Galho</button>
+        <button data-force="wind">💨 Vento</button>
+        <button data-force="ice">🧊 Casca de gelo</button>
+        <button data-force="invert">🔀 Controles trocados</button>
+        <button data-force="bees">🐝 Enxame de abelhas</button>
+        <button data-force="branchBoth">🌿🌿 Galho (2 lados)</button>
+        <button data-force="windBoth">💨💨 Vento (2 lados)</button>
+        <button data-force="squirrel">🐿 Esquilo ladrão</button>
+        <button data-force="owl">🦉 Coruja assustadora</button>
+        <button data-force="block">🚧 Bloquear lado</button>
+        <button data-force="grow">🌳 Aumentar árvore</button>
+        <button data-force="storm">🌩 Tempestade</button>
+      </div>
+      <p class="panel-hint">Esses botões não cobram pontos do chat — são só um fallback caso a integração de voto real falhe ou pra você testar o jogo sozinho.</p>
+    </div>
+
+    <div class="panel-block">
+      <h3>Placar de vilões</h3>
+      <ol id="villain-list"><li class="villain-empty">Ninguém atrapalhou ainda...</li></ol>
+    </div>
+
+    <div class="panel-block">
+      <h3>Modo revanche</h3>
+      <p id="ghost-status">Carregando...</p>
+    </div>
+
+    <div class="panel-block">
+      <h3>Áudio</h3>
+      <button id="mute-btn">🔊 Som ligado</button>
+    </div>
+
+    <div class="panel-block">
+      <h3>Narração da fala (voz IA)</h3>
+      <button id="tts-toggle-btn">🗣 Narração ligada</button>
+      <button id="tts-test-btn">🔊 Testar voz</button>
+      <label class="panel-label-sm">Voz</label>
+      <select id="tts-voice"><option value="">Carregando vozes...</option></select>
+      <label class="panel-label-sm">Velocidade da fala: <span id="tts-rate-val">1.0x</span></label>
+      <input type="range" id="tts-rate" min="0.7" max="1.4" step="0.1" value="1">
+      <p class="panel-hint">Lê em voz alta tudo que aparece no balão de fala — inclusive as reações automáticas do jogo, não só o que você digita. Isso ajuda a stream a não ficar sem nenhum áudio de voz por longos períodos. As vozes disponíveis dependem do navegador/sistema operacional; em geral o Chrome no computador tem mais opções em português do que o navegador do tablet. Se o botão "Testar voz" não emitir som aqui na prévia do Claude, teste de novo abrindo o arquivo baixado direto num navegador (fora da prévia) ou já hospedado no GitHub Pages — a prévia roda dentro de uma janela restrita que pode bloquear esse tipo de áudio, mesmo com o código certo.</p>
+    </div>
+
+    <div class="panel-block">
+      <h3>Sessão</h3>
+      <button id="end-session-btn">🏁 Encerrar sessão e salvar placar</button>
+      <button id="reset-btn-panel">🔁 Reiniciar jogo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = canvas.width, H = canvas.height;
+
+  // ---------- state ----------
+  function getInitialState(){
+    return {
+      height: 0,            // meters climbed
+      climbSpeed: 18,        // px/sec base
+      charBuffMult: 1,
+      charPoints: 0,
+      chatPoints: 5,          // saldo inicial pro chat já poder comprar algo
+      resistance: 3,         // hits character can take before big setback
+      maxResistance: 3,      // teto atual de resistência (sobe com "Mais firmeza", usado na regeneração/reset)
+      resistanceRegenTimer: 0, // recupera 1 de resistência a cada 12s, até o teto
+      hazards: [],           // active hazard objects on the tree
+      treeHeightLimit: 200,   // altura da árvore em metros — sobe se o chat comprar "aumentar árvore"
+      blockSide: null,        // lado travado por um galho bloqueador (null = nenhum)
+      blockWarned: false,
+      won: false,
+      timeUp: false,          // true quando o cronômetro zera antes do Personagem chegar no topo
+      timeLimitTotal: 0,      // recalculado com base na altura da árvore (ver applyTimeLimit)
+      timeRemaining: 0,
+      voteTimer: 10,
+      voteTimeTotal: 10,
+      voteOptions: [],
+      voteTally: {},
+      voteVoters: {},         // optionId -> Set com nomes de quem votou (chat real ou "Chat" no modo offline)
+      voteResolving: false,
+      nextVoteReduction: 0,   // segundos a tirar da próxima janela (Coruja assustadora)
+      dialogueQueue: [],
+      lastEvent: 'Bora subir essa árvore!',
+      knockback: 0,          // temporary slow/push effect
+      charX: W/2,
+      treeScrollOffset: 0,
+      running: true,
+      side: 1,               // -1 = lado esquerdo do tronco, 1 = lado direito
+      speedLevel: 1,          // fator de velocidade ajustável com ↑ / ↓ (0.3 a 2.2)
+      comboTimer: 0,          // tempo seguido sem apanhar
+      comboMultiplier: 1,     // multiplicador de pontos por combo
+      villains: {},           // placar de "quem atrapalhou": {nome: pontos}
+      ghostTarget: null,      // meta de pontos da sessão anterior (localStorage)
+      milestoneStep: 100,     // a cada quantos metros surge um evento especial
+      lastMilestone: 0,
+      mashEvent: null,        // {kind:'crow'|'bees', needed, count, timeLeft} quando um evento de "aperte E" está ativo
+      sessionSaved: false,
+      particles: [],          // folhinhas ambiente flutuando pela cena (só decoração)
+      shieldCharges: 0,        // 🛡 Escudo comprado — bloqueia o próximo golpe
+      hasRope: false,          // 🪢 Corda de segurança — reduz a queda ao esgotar a resistência
+      iceTimer: 0,             // 🧊 Casca de gelo — escalada mais lenta enquanto > 0
+      invertTimer: 0,          // 🔀 Controles trocados — inverte ←/→ enquanto > 0
+      doublePointsTimer: 0,    // ✨ Ponto em dobro — pontos em dobro enquanto > 0
+      chatIncomeTimer: 0,      // renda passiva do chat (+1 ponto a cada 8s)
+      victoryVariant: null,    // qual das 3 variações de vitória foi sorteada
+      victoryStartTime: 0,
+      confetti: [],            // partículas de confete jogadas na vitória
+      floatingTexts: [],       // textos flutuantes (ex: "Desviei!") acima do Personagem
+      introPlaying: false,     // true durante a animação de chegada, antes da votação/cronômetro começarem
+      introElapsed: 0
+    };
+  }
+  const state = getInitialState();
+
+  const TIME_PER_METER = 1.3; // segundos de cronômetro por metro de árvore — ajustado pra ser justo pros dois lados
+  function applyTimeLimit(){
+    state.timeLimitTotal = state.treeHeightLimit * TIME_PER_METER;
+    state.timeRemaining = state.timeLimitTotal;
+  }
+  applyTimeLimit();
+
+  const VOTE_TIME = 10;
+
+  // ---------- audio (sintetizado via WebAudio, sem arquivos externos) ----------
+  let soundOn = true;
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ audioCtx = null; }
+    }
+  }
+  function playTone(freq, dur, type, vol){
+    if(!soundOn) return;
+    ensureAudio();
+    if(!audioCtx) return;
+    try{
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.value = vol == null ? 0.15 : vol;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.stop(audioCtx.currentTime + dur);
+    }catch(e){ /* ignora falha de áudio */ }
+  }
+  function sfxHit(){ playTone(160, 0.25, 'sawtooth', 0.18); }
+  function sfxBuy(){ playTone(520, 0.1, 'square', 0.12); setTimeout(() => playTone(720, 0.1, 'square', 0.1), 60); }
+  function sfxVoteWin(){ playTone(300, 0.15, 'triangle', 0.15); setTimeout(() => playTone(450, 0.2, 'triangle', 0.15), 120); }
+  function sfxMilestone(){ playTone(200, 0.3, 'sawtooth', 0.2); setTimeout(() => playTone(150, 0.4, 'sawtooth', 0.2), 200); }
+  function sfxVictory(){ [400,500,600,800].forEach((f,i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.18), i*130)); }
+  function sfxDodge(){ playTone(900, 0.08, 'sine', 0.12); }
+  function sfxTimeUp(){ [220,160,110].forEach((f,i) => setTimeout(() => playTone(f, 0.35, 'sawtooth', 0.18), i*220)); }
+  function unlockAudioOnce(){
+    ensureAudio();
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if(ttsSupported){
+      refreshTtsVoices();
+      // "aquece" o motor de voz com uma chamada presa a um gesto real do
+      // usuário — alguns navegadores (Chrome incluso) só liberam de vez a
+      // primeira fala se ela nascer direto de um clique/tecla, não de um
+      // timer/loop do jogo
+      try{
+        const warm = new SpeechSynthesisUtterance(' ');
+        warm.volume = 0;
+        window.speechSynthesis.speak(warm);
+      }catch(e){ /* sem problema, só era um aquecimento */ }
+    }
+    window.removeEventListener('keydown', unlockAudioOnce);
+    window.removeEventListener('click', unlockAudioOnce);
+  }
+  window.addEventListener('keydown', unlockAudioOnce);
+  window.addEventListener('click', unlockAudioOnce);
+
+  document.getElementById('mute-btn').addEventListener('click', function(){
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '🔊 Som ligado' : '🔇 Som desligado';
+    this.classList.toggle('is-muted', !soundOn);
+  });
+
+  // ---------- narração da fala (Web Speech API — voz sintetizada do próprio
+  // navegador, sem precisar de chave de API nem servidor). Ajuda a stream a
+  // não ficar longos períodos sem nenhum áudio de voz.
+  const ttsSupported = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+  let ttsEnabled = ttsSupported;
+  let ttsRate = 1;
+  let ttsVoices = [];
+  let ttsSelectedVoiceURI = '';
+
+  function refreshTtsVoices(){
+    if(!ttsSupported) return;
+    ttsVoices = window.speechSynthesis.getVoices() || [];
+    const select = document.getElementById('tts-voice');
+    if(!select || ttsVoices.length === 0) return;
+    // vozes em português primeiro, já que a fala do jogo é em pt-BR
+    const sorted = ttsVoices.slice().sort((a,b) => {
+      const aPt = a.lang.toLowerCase().startsWith('pt') ? 0 : 1;
+      const bPt = b.lang.toLowerCase().startsWith('pt') ? 0 : 1;
+      return aPt - bPt;
+    });
+    select.innerHTML = sorted.map(v => `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join('');
+    if(!ttsSelectedVoiceURI && sorted[0]) ttsSelectedVoiceURI = sorted[0].voiceURI;
+    select.value = ttsSelectedVoiceURI;
+  }
+  if(ttsSupported){
+    refreshTtsVoices();
+    window.speechSynthesis.onvoiceschanged = refreshTtsVoices; // a lista carrega de forma assíncrona
+  } else {
+    const select = document.getElementById('tts-voice');
+    if(select) select.innerHTML = '<option value="">Sem suporte a voz neste navegador</option>';
+    const btn = document.getElementById('tts-toggle-btn');
+    if(btn){ btn.disabled = true; btn.textContent = '🔇 Narração indisponível aqui'; }
+  }
+
+  function speakNow(text, rate){
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = rate != null ? rate : ttsRate;
+    utter.lang = 'pt-BR';
+    const chosen = ttsVoices.find(v => v.voiceURI === ttsSelectedVoiceURI);
+    if(chosen) utter.voice = chosen;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function speakDialogue(text){
+    if(!ttsSupported || !ttsEnabled || !text) return;
+    try{
+      window.speechSynthesis.cancel(); // corta a fala anterior — só a mais recente importa
+      // pequeno atraso entre cancel() e speak(): o Chrome tem um bug conhecido
+      // em que chamar as duas no mesmo instante às vezes engole a fala nova
+      setTimeout(() => {
+        if(!ttsEnabled) return;
+        try{ speakNow(text); }catch(e){ /* ignora falha de narração, o jogo continua normal */ }
+      }, 60);
+    }catch(e){ /* ignora falha de narração, o jogo continua normal */ }
+  }
+
+  document.getElementById('tts-toggle-btn').addEventListener('click', function(){
+    if(!ttsSupported) return;
+    ttsEnabled = !ttsEnabled;
+    this.textContent = ttsEnabled ? '🗣 Narração ligada' : '🔇 Narração desligada';
+    this.classList.toggle('is-muted', !ttsEnabled);
+    if(!ttsEnabled) window.speechSynthesis.cancel();
+  });
+  document.getElementById('tts-voice').addEventListener('change', e => {
+    ttsSelectedVoiceURI = e.target.value;
+  });
+  document.getElementById('tts-rate').addEventListener('input', e => {
+    ttsRate = parseFloat(e.target.value);
+    document.getElementById('tts-rate-val').textContent = ttsRate.toFixed(1) + 'x';
+  });
+  document.getElementById('tts-test-btn').addEventListener('click', function(){
+    if(!ttsSupported) return;
+    try{
+      window.speechSynthesis.cancel();
+      speakNow('Oi! Se você está me ouvindo, a narração tá funcionando direitinho.');
+    }catch(e){
+      alert('A narração não funcionou aqui. Isso costuma acontecer dentro da prévia do Claude — teste abrindo o arquivo direto num navegador (fora da prévia) ou já hospedado no GitHub Pages.');
+    }
+  });
+
+  // ---------- screen shake ----------
+  function screenShake(){
+    const el = document.getElementById('tree-area');
+    el.classList.remove('shake');
+    void el.offsetWidth; // força reflow pra poder repetir a animação
+    el.classList.add('shake');
+  }
+
+  function setDialogue(who, text, face){
+    document.querySelector('#dtext .who').textContent = who + ':';
+    document.querySelector('#dtext').lastChild.textContent = ' ' + text;
+    const portrait = document.getElementById('portrait');
+    portrait.textContent = face || '🙂';
+    portrait.classList.remove('pop');
+    void portrait.offsetWidth; // força reflow pra poder repetir a animação
+    portrait.classList.add('pop');
+    speakDialogue(text);
+  }
+
+  function formatClock(seconds){
+    const s = Math.max(0, Math.ceil(seconds));
+    const m = Math.floor(s / 60);
+    const rest = s % 60;
+    return m + ':' + String(rest).padStart(2, '0');
+  }
+  function updateHud(){
+    document.getElementById('score-char').textContent = Math.floor(state.height);
+    document.getElementById('score-chat').textContent = state.chatPoints;
+    document.getElementById('stat-height').textContent = Math.floor(state.height) + 'm';
+    document.getElementById('stat-limit').textContent = state.treeHeightLimit + 'm';
+    const pct = Math.min(100, (state.height / state.treeHeightLimit) * 100);
+    document.getElementById('height-bar').style.width = pct + '%';
+    document.getElementById('reset-btn').style.display = (state.won || state.timeUp) ? 'inline-block' : 'none';
+    const comboEl = document.getElementById('combo-indicator');
+    if(comboEl){
+      comboEl.textContent = state.comboMultiplier > 1 ? ('🔥 Combo x' + state.comboMultiplier.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')) : '';
+    }
+    const timeEl = document.getElementById('time-indicator');
+    if(timeEl){
+      timeEl.textContent = '⏱ ' + formatClock(state.timeRemaining);
+      timeEl.classList.toggle('time-warning', state.timeRemaining <= 30 && !state.won && !state.timeUp);
+    }
+    updateBuffBadges();
+    updateShopAffordability();
+  }
+  // deixa "apagados" os itens que o jogador/chat não têm pontos suficientes
+  // pra comprar agora — só um indicativo visual, não trava o clique
+  function updateShopAffordability(){
+    document.querySelectorAll('#shop-char .shop-item').forEach(el => {
+      const cost = CHAR_ITEM_COSTS[el.dataset.buy] || 0;
+      el.classList.toggle('unaffordable', state.charPoints < cost);
+    });
+    document.querySelectorAll('#shop-chat .shop-item').forEach(el => {
+      const cost = CHAT_ITEM_COSTS[el.dataset.buy] || 0;
+      el.classList.toggle('unaffordable', state.chatPoints < cost);
+    });
+  }
+  function updateBuffBadges(){
+    const box = document.getElementById('buff-badges');
+    if(!box) return;
+    const badges = [];
+    if(state.shieldCharges > 0) badges.push(['🛡 Escudo ×' + state.shieldCharges, false]);
+    if(state.hasRope) badges.push(['🪢 Corda de segurança', false]);
+    if(state.doublePointsTimer > 0) badges.push(['✨ Pontos em dobro ' + state.doublePointsTimer.toFixed(0) + 's', false]);
+    if(state.iceTimer > 0) badges.push(['🧊 Gelo ' + state.iceTimer.toFixed(0) + 's', true]);
+    if(state.invertTimer > 0) badges.push(['🔀 Controles trocados ' + state.invertTimer.toFixed(0) + 's', true]);
+    box.innerHTML = badges.map(([label, isDebuff]) =>
+      `<span class="buff-badge${isDebuff ? ' debuff' : ''}">${label}</span>`
+    ).join('');
+  }
+  document.getElementById('reset-btn').addEventListener('click', () => resetToMenu());
+  document.getElementById('reset-btn-panel').addEventListener('click', () => resetToMenu());
+
+  // ---------- placar de vilões ----------
+  function currentAttacker(){
+    const el = document.getElementById('attacker-name');
+    return (el && el.value.trim()) ? el.value.trim() : 'Chat';
+  }
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function totalVillainScore(){
+    return Object.values(state.villains).reduce((a,b) => a+b, 0);
+  }
+  function updateVillainList(){
+    const list = document.getElementById('villain-list');
+    if(!list) return;
+    const entries = Object.entries(state.villains).sort((a,b) => b[1]-a[1]).slice(0,8);
+    list.innerHTML = entries.length
+      ? entries.map(([n,p]) => `<li><span class="villain-name">${escapeHtml(n)}</span><span class="villain-pts">${p} pts</span></li>`).join('')
+      : '<li class="villain-empty">Ninguém atrapalhou ainda...</li>';
+  }
+  function addVillainPoints(name, pts){
+    const n = (name && name.trim()) ? name.trim() : 'Chat';
+    state.villains[n] = (state.villains[n] || 0) + pts;
+    updateVillainList();
+    updateGhostUI();
+  }
+
+  // ---------- modo revanche (fantasma salvo no localStorage) ----------
+  let ghostStorageAvailable = true;
+  function loadGhost(){
+    try{
+      const v = localStorage.getItem('treeclimb_ghost_target');
+      state.ghostTarget = (v !== null) ? parseInt(v, 10) : null;
+    }catch(e){
+      state.ghostTarget = null;
+      ghostStorageAvailable = false;
+    }
+  }
+  function saveGhost(total){
+    try{
+      localStorage.setItem('treeclimb_ghost_target', String(total));
+    }catch(e){
+      ghostStorageAvailable = false;
+    }
+  }
+  function updateGhostUI(){
+    const total = totalVillainScore();
+    const el = document.getElementById('ghost-text');
+    if(el){
+      if(state.ghostTarget === null){
+        el.textContent = '🎯 Primeira sessão salva por aqui — o placar de hoje (' + total + ' pts) vira a meta da próxima live.';
+        el.style.color = '';
+      } else {
+        const ahead = total >= state.ghostTarget;
+        el.textContent = (ahead ? '🔥 ' : '🎯 ') + 'Fantasma: ' + total + ' / ' + state.ghostTarget + ' pts' + (ahead ? ' — o chat já passou o recorde da live passada!' : '');
+        el.style.color = ahead ? '#8fdc7a' : '';
+      }
+    }
+    const panelEl = document.getElementById('ghost-status');
+    if(panelEl){
+      panelEl.textContent = state.ghostTarget === null
+        ? 'Nenhum recorde salvo ainda. Ao fim desta sessão, o placar de vilões vira a meta pra próxima live.'
+        : ('Recorde salvo: ' + state.ghostTarget + ' pts. Placar atual do chat: ' + total + ' pts.');
+      if(!ghostStorageAvailable){
+        panelEl.textContent += ' ⚠ localStorage indisponível aqui (comum dentro da prévia do Claude) — funciona normalmente ao hospedar no GitHub Pages.';
+      }
+    }
+  }
+  function saveLastVillains(villainsObj){
+    try{
+      const entries = Object.entries(villainsObj).sort((a,b) => b[1]-a[1]).slice(0, 5);
+      localStorage.setItem('treeclimb_last_villains', JSON.stringify(entries));
+    }catch(e){ /* sem localStorage disponível aqui, sem problema */ }
+  }
+  function loadLastVillains(){
+    try{
+      const raw = localStorage.getItem('treeclimb_last_villains');
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){ return []; }
+  }
+  function endSession(){
+    const total = totalVillainScore();
+    const newTarget = Math.max(total, state.ghostTarget || 0);
+    saveGhost(newTarget);
+    if(total > 0) saveLastVillains(state.villains);
+    state.ghostTarget = newTarget;
+    state.sessionSaved = true;
+    updateGhostUI();
+  }
+  document.getElementById('end-session-btn').addEventListener('click', () => {
+    endSession();
+    setDialogue('Personagem', 'Sessão encerrada! Placar de vilões salvo como meta da próxima live.', '🏁');
+  });
+  loadGhost();
+  updateGhostUI();
+
+  // placar geral entre partidas (você vs chat) — persiste entre sessões no mesmo navegador
+  function loadMatchScore(){
+    try{
+      const raw = localStorage.getItem('treeclimb_match_score');
+      return raw ? JSON.parse(raw) : {char: 0, chat: 0};
+    }catch(e){ return {char: 0, chat: 0}; }
+  }
+  function saveMatchScore(score){
+    try{ localStorage.setItem('treeclimb_match_score', JSON.stringify(score)); }catch(e){ /* sem problema */ }
+  }
+  function recordMatchResult(winner){
+    const score = loadMatchScore();
+    score[winner] = (score[winner] || 0) + 1;
+    saveMatchScore(score);
+    return score;
+  }
+
+  // ---------- voting system ----------
+  // custo de cada poder do chat — compartilhado entre a loja e a votação, pra
+  // votação nunca oferecer algo que o chat não tem pontos pra "comprar" com o voto
+  const CHAT_ITEM_COSTS = {branch:2, wind:2, block:3, grow:4, squirrel:4, owl:3, ice:3, invert:4, bees:3, storm:8, branchBoth:5, windBoth:5};
+
+  // pool maior de perigos — a cada votação sorteamos até 2 deles (só os que o
+  // chat consegue pagar agora) + "Nada", pra variar e nunca oferecer algo que
+  // o chat não teria pontos pra ativar
+  const HAZARD_TYPES = [
+    {id:'branch', label:'🌿 Galho', effect:'slow'},
+    {id:'wind', label:'💨 Vento', effect:'push'},
+    {id:'ice', label:'🧊 Casca de gelo', effect:'slow'},
+    {id:'invert', label:'🔀 Controles trocados', effect:'slow'},
+    {id:'bees', label:'🐝 Enxame de abelhas', effect:'mash'},
+    {id:'nothing', label:'✅ Nada', effect:'none'}
+  ];
+
+  function pickVoteOptions(){
+    const nothingOpt = HAZARD_TYPES.find(h => h.id === 'nothing');
+    const affordable = HAZARD_TYPES.filter(h => h.id !== 'nothing' && (CHAT_ITEM_COSTS[h.id] || 0) <= state.chatPoints);
+    const shuffled = affordable.slice().sort(() => Math.random() - 0.5);
+    const picks = shuffled.slice(0, 2); // no máximo 2 perigos reais por rodada, o resto é sempre "Nada"
+    return [...picks, nothingOpt].sort(() => Math.random() - 0.5);
+  }
+
+  function newVoteWindow(){
+    const effectiveTime = Math.max(3, Math.min(16, VOTE_TIME - (state.nextVoteReduction || 0)));
+    state.nextVoteReduction = 0;
+    state.voteTimer = effectiveTime;
+    state.voteTimeTotal = effectiveTime;
+    state.voteOptions = pickVoteOptions();
+    state.voteTally = {};
+    state.voteVoters = {};
+    state.voteOptions.forEach(o => { state.voteTally[o.id] = 0; state.voteVoters[o.id] = new Set(); });
+    document.getElementById('vote-title').innerHTML = 'VOTAÇÃO DO CHAT · <span id="vote-timer">' + Math.ceil(effectiveTime) + '</span>s';
+    renderVoteOptions();
+  }
+
+  // usado tanto pelo clique/teclas locais quanto pelas mensagens reais do chat do YouTube
+  function registerVote(optionId, voterName){
+    if(state.voteTally[optionId] === undefined || state.voteResolving) return;
+    state.voteTally[optionId]++;
+    if(!state.voteVoters[optionId]) state.voteVoters[optionId] = new Set();
+    state.voteVoters[optionId].add((voterName && voterName.trim()) ? voterName.trim() : 'Chat');
+    renderVoteOptions();
+  }
+
+  function renderVoteOptions(){
+    const box = document.getElementById('vote-options');
+    box.innerHTML = '';
+    state.voteOptions.forEach((o,i) => {
+      const btn = document.createElement('button');
+      btn.className = 'vote-opt';
+      const costTag = o.id !== 'nothing' ? ` · ${CHAT_ITEM_COSTS[o.id]}pts` : '';
+      btn.innerHTML = `<span class="vote-key">${i+1}</span>${o.label}${costTag} <span class="n">(${state.voteTally[o.id]})</span>`;
+      btn.onclick = () => registerVote(o.id, 'Chat');
+      box.appendChild(btn);
+    });
+  }
+
+  function resolveVote(){
+    if(state.voteResolving) return;
+    state.voteResolving = true;
+    // pick winner by tally, random tiebreak, default 'nothing' if all zero-ish stays likely
+    let best = null, bestVal = -1;
+    for(const o of state.voteOptions){
+      const v = state.voteTally[o.id] + Math.random()*0.01;
+      if(v > bestVal){ bestVal = v; best = o; }
+    }
+    if(best.id !== 'nothing') sfxVoteWin();
+    document.getElementById('vote-title').innerHTML = best.id === 'nothing'
+      ? '😌 Nada venceu a votação'
+      : `🏆 <span class="winner-name">${best.label}</span> venceu — comprando...`;
+    document.getElementById('vote-bar').style.width = '0%';
+    setTimeout(() => {
+      applyHazardResult(best);
+      state.voteResolving = false;
+    }, 1300);
+  }
+
+  const HAZARD_SPAWN_MESSAGES = {
+    branch: ['Um galho apareceu lá em cima, vindo na minha direção!', '😬'],
+    wind: ['Uma rajada de vento tá descendo o tronco, se prepara!', '😮'],
+    ice: ['Um gelo escorregadio tá descendo bem em cima de mim!', '😨'],
+    invert: ['Alguma coisa estranha tá descendo... vai mexer nos meus controles!', '🌀'],
+    bees: ['Um zumbido estranho tá vindo lá de cima...', '😰']
+  };
+  function spawnDialogueFor(id){
+    const m = HAZARD_SPAWN_MESSAGES[id];
+    if(m) setDialogue('Personagem', m[0], m[1]);
+  }
+
+  function applyHazardResult(opt){
+    if(!opt || opt.id === 'nothing'){
+      setDialogue('Personagem', 'Ufa, ninguém votou pra me atrapalhar dessa vez!', '😌');
+      newVoteWindow();
+      return;
+    }
+    // o hazard nasce lá em cima e cai — o efeito só acontece quando ele
+    // realmente alcança o Personagem (ver updateHazards/applyHazardImpact)
+    const cost = CHAT_ITEM_COSTS[opt.id] || 0;
+    state.chatPoints = Math.max(0, state.chatPoints - cost);
+    const voters = state.voteVoters[opt.id];
+    if(voters && voters.size > 0){
+      voters.forEach(name => addVillainPoints(name, 1));
+    } else {
+      addVillainPoints(currentAttacker(), 1);
+    }
+    spawnDialogueFor(opt.id);
+    spawnHazardVisual(opt.id);
+    newVoteWindow();
+  }
+
+  // nasce acima da tela e cai numa velocidade própria e constante (independente
+  // da velocidade de escalada!) até colidir com o Personagem e, depois, sair
+  // pela base da tela — onde é descartado pra não acumular e lagar.
+  // Antes essa queda estava amarrada ao scroll da árvore, que anda no mesmo
+  // ritmo lento da escalada — em telas maiores o galho podia levar 10-15s pra
+  // encostar no Personagem, dando a impressão de que "a compra não acontecia".
+  // Também: cada perigo agora mira em UM lado do tronco só — dá pra desviar
+  // trocando de lado a tempo. As versões "duplo" (mais caras) miram os dois
+  // lados ao mesmo tempo e não dá pra desviar delas.
+  // A queda acompanha a velocidade escolhida pelo jogador (↑/↓): desacelerar
+  // a escalada também desacelera os perigos vindo, e acelerar também acelera.
+  const HAZARD_FALL_BASE_SPEED = 420; // px/s com speedLevel = 1 (padrão)
+  function spawnHazardVisual(id, opts){
+    const bothSides = !!(opts && opts.bothSides);
+    state.hazards.push({
+      type: id,
+      y: -90,
+      hit: false,
+      side: bothSides ? 0 : (Math.random() < 0.5 ? -1 : 1) // 0 = os dois lados, não dá pra desviar
+    });
+  }
+
+  function tryConsumeShield(){
+    if(state.shieldCharges > 0){
+      state.shieldCharges -= 1;
+      updateBuffBadges();
+      return true;
+    }
+    return false;
+  }
+
+  function registerDodge(){
+    sfxDodge();
+    spawnFloatingText('Desviei! 😮\u200d💨', '#8fdc7a');
+    state.charPoints += 1;
+  }
+
+  // aplica o efeito de jogo (perde resistência, empurra, etc.) só no instante
+  // em que o hazard visual encosta no Personagem — não mais na hora da compra/voto
+  function applyHazardImpact(type){
+    if(tryConsumeShield()){
+      setDialogue('Personagem', 'Meu escudo bloqueou o ataque! Valeu cada ponto.', '🛡');
+      sfxBuy();
+      return;
+    }
+    state.comboTimer = 0;
+    state.comboMultiplier = 1;
+    if(type === 'bees'){
+      sfxMilestone();
+      screenShake();
+      startMashEvent('bees');
+      return;
+    }
+    state.resistance -= 1;
+    state.knockback = type === 'wind' ? 1.6 : 0.9;
+    sfxHit();
+    screenShake();
+    if(type === 'branch'){
+      setDialogue('Personagem', 'Aaah, o galho me pegou em cheio! Quase caí.', '😖');
+    } else if(type === 'wind'){
+      setDialogue('Personagem', 'Essa rajada me acertou, segura firme!', '😤');
+    } else if(type === 'ice'){
+      state.iceTimer = 4.5;
+      setDialogue('Personagem', 'A casca ficou escorregadia, vou subir mais devagar!', '🥶');
+    } else if(type === 'invert'){
+      state.invertTimer = 5;
+      setDialogue('Personagem', 'Ei, meus controles inverteram! ← virou →!', '🌀');
+    }
+  }
+
+  function updateHazards(dt){
+    const characterY = characterCenterY() - 40; // roda mais ou menos na altura do peito/cabeça do Personagem
+    // a velocidade de queda acompanha 1:1 a velocidade de escalada escolhida
+    // (speedLevel já é limitado entre 0.3x e 2.2x, então isso nunca "congela")
+    const fallSpeed = HAZARD_FALL_BASE_SPEED * state.speedLevel;
+    state.hazards.forEach(h => {
+      h.y += fallSpeed * dt;
+      if(!h.hit && h.y >= characterY){
+        h.hit = true;
+        if(h.side === 0 || h.side === state.side){
+          applyHazardImpact(h.type);
+        } else {
+          h.dodged = true;
+          registerDodge();
+        }
+      }
+    });
+    // some da lista só depois de passar bem abaixo da base da tela
+    state.hazards = state.hazards.filter(h => h.y < H + 80);
+  }
+
+  function growTree(){
+    state.treeHeightLimit += 40;
+    state.timeLimitTotal += 40 * TIME_PER_METER;
+    state.timeRemaining += 40 * TIME_PER_METER;
+    addVillainPoints(currentAttacker(), 1);
+    sfxBuy();
+    setDialogue('Personagem', 'Ei, a árvore ficou mais alta! (mas o tempo também aumentou um pouco pra compensar...)', '😩');
+  }
+
+  function triggerBlock(){
+    if(state.blockSide !== null){
+      setDialogue('Personagem', 'Já tem um galho travando esse lado!', '😬');
+      return;
+    }
+    state.blockSide = state.side;
+    state.blockWarned = false;
+    state.comboTimer = 0;
+    state.comboMultiplier = 1;
+    addVillainPoints(currentAttacker(), 2);
+    sfxHit();
+    setDialogue('Personagem', 'Um galhão travou esse lado, preciso trocar de lado pra passar!', '😱');
+  }
+
+  function applySquirrel(){
+    const stolen = Math.max(1, Math.floor(state.charPoints * 0.2));
+    state.charPoints = Math.max(0, state.charPoints - stolen);
+    state.chatPoints += stolen;
+    state.comboTimer = 0;
+    state.comboMultiplier = 1;
+    addVillainPoints(currentAttacker(), 2);
+    sfxHit();
+    screenShake();
+    setDialogue('Personagem', 'O esquilo ladrão roubou ' + stolen + ' dos meus pontos!', '😡');
+  }
+
+  function applyOwl(){
+    state.nextVoteReduction = 4;
+    addVillainPoints(currentAttacker(), 1);
+    sfxHit();
+    setDialogue('Personagem', 'Uma coruja assustadora apareceu, isso vai apressar a próxima votação!', '😨');
+  }
+
+  // ---------- eventos de "aperte E repetidamente" (corvo gigante / enxame de abelhas) ----------
+  // ---------- vitória: 3 variações cômicas/debochadas, uma sorteada por partida ----------
+  const VICTORY_VARIANTS = [
+    {
+      id: 'dance',
+      dialogue: 'Eu disse que ia chegar lá! Nem o chat inteiro me segurou! 😎',
+      face: '😎',
+      emoji: '🏆',
+      orbit: '🎵'
+    },
+    {
+      id: 'selfie',
+      dialogue: 'Só eu e essa vista... ah, e vocês aí tentando me derrubar o tempo todo. 🤳',
+      face: '🤳',
+      emoji: '🤳',
+      orbit: '✨'
+    },
+    {
+      id: 'taunt',
+      dialogue: 'Podem tentar de novo semana que vem! Hoje quem manda sou eu. 😏',
+      face: '😏',
+      emoji: '😏',
+      orbit: '💫'
+    }
+  ];
+
+  function spawnConfetti(){
+    const colors = ['#d97757', '#e8c15a', '#7fb0d9', '#8fdc7a', '#f4dcc9'];
+    state.confetti = [];
+    for(let i=0;i<40;i++){
+      state.confetti.push({
+        x: Math.random() * W,
+        y: -20 - Math.random() * 240,
+        vx: (Math.random() - 0.5) * 40,
+        vy: 55 + Math.random() * 55,
+        size: 4 + Math.random() * 5,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 6
+      });
+    }
+  }
+  function updateConfetti(dt){
+    state.confetti.forEach(c => {
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vy += 40 * dt;
+      c.rot += c.rotSpeed * dt;
+    });
+    state.confetti = state.confetti.filter(c => c.y < H + 30);
+  }
+  function drawConfetti(){
+    state.confetti.forEach(c => {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.size/2, -c.size/2, c.size, c.size*0.6);
+      ctx.restore();
+    });
+  }
+
+  // pequenos textos que sobem e somem — usado pra confirmar um desvio bem-sucedido
+  const FLOATING_TEXT_LIFE = 1.1;
+  function spawnFloatingText(text, color){
+    state.floatingTexts.push({text, color: color || '#f4ecd8', life: FLOATING_TEXT_LIFE});
+  }
+  function updateFloatingTexts(dt){
+    state.floatingTexts.forEach(t => t.life -= dt);
+    state.floatingTexts = state.floatingTexts.filter(t => t.life > 0);
+  }
+  function drawFloatingTexts(cx, cy){
+    state.floatingTexts.forEach((t, i) => {
+      const age = FLOATING_TEXT_LIFE - t.life;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, t.life / FLOATING_TEXT_LIFE);
+      ctx.fillStyle = t.color;
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(t.text, cx, cy - 74 - age*32 - i*3);
+      ctx.restore();
+    });
+  }
+
+  // Personagem caminha de fora da tela até o tronco e "agarra" a árvore —
+  // toca antes da votação e do cronômetro começarem, então não custa tempo
+  function drawIntroAnimation(tNow, targetCx, targetCy){
+    const p = Math.min(1, state.introElapsed / INTRO_DURATION);
+    const ease = 1 - Math.pow(1 - p, 3); // easeOutCubic — chega rápido, desacelera no fim
+    const startX = -50;
+    const groundY = H - 26;
+    const x = startX + (targetCx - startX) * ease;
+    const y = groundY + (targetCy - groundY) * ease;
+    const walkKick = Math.sin(tNow*11) * (1 - ease) * 7; // perna mexendo, acalma perto do fim
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // sombra no chão
+    ctx.globalAlpha = 0.3 * (1 - ease*0.4);
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.ellipse(0, 20, 12, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // pernas alternando (efeito de caminhada)
+    ctx.fillStyle = '#3a2e20';
+    ctx.fillRect(-6, 2 + walkKick, 6, 14);
+    ctx.fillStyle = '#4a3a2a';
+    ctx.fillRect(1, 2 - walkKick, 6, 14);
+
+    // corpo
+    ctx.fillStyle = '#e8c15a';
+    ctx.fillRect(-8, -16, 16, 18);
+    // bandana
+    ctx.fillStyle = '#d97757';
+    ctx.fillRect(-8, -17, 16, 4);
+    // cabeça
+    ctx.fillStyle = '#e8c15a';
+    ctx.beginPath(); ctx.arc(0, -24, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3a2a1a';
+    ctx.beginPath(); ctx.arc(0, -24, 9, Math.PI, 0); ctx.fill(); // cabelo/boné
+
+    // braço acenando/animado, sobe pra "agarrar" o tronco no fim da animação
+    ctx.fillStyle = '#e8c15a';
+    const armLift = -6 - ease*14;
+    ctx.fillRect(6, armLift, 7, 6);
+
+    ctx.restore();
+  }
+
+  function drawVictoryFlair(cx, cy, tNow){
+    const variant = VICTORY_VARIANTS[state.victoryVariant || 0];
+    const bob = Math.sin(tNow*3) * 4;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '22px monospace';
+    ctx.fillText(variant.emoji, cx, cy - 60 + bob);
+    ctx.font = '13px monospace';
+    for(let i=0;i<3;i++){
+      const ang = tNow*2 + i*(Math.PI*2/3);
+      const ex = cx + Math.cos(ang)*28;
+      const ey = cy - 42 + Math.sin(ang)*11;
+      ctx.fillText(variant.orbit, ex, ey);
+    }
+    ctx.restore();
+  }
+
+  const MASH_CONFIG = {
+    crow: {
+      needed: 8, time: 4.5,
+      title: '🐦‍⬛ CORVO GIGANTE! Aperte E repetidamente!',
+      startDialogue: ['Um corvo gigante apareceu do nada! Preciso espantar ele rápido!', '😱'],
+      successDialogue: ['Consegui espantar o corvo! Bora continuar subindo.', '🙌'],
+      failDialogue: ['O corvo me derrubou um pouco, essa doeu!', '🤕'],
+      failHeightLoss: 15, failResistanceLoss: 1,
+      villainName: 'Corvo gigante', villainPts: 3
+    },
+    bees: {
+      needed: 6, time: 3.5,
+      title: '🐝 ENXAME DE ABELHAS! Aperte E repetidamente!',
+      startDialogue: ['Um enxame de abelhas apareceu, preciso espantar rápido!', '😱'],
+      successDialogue: ['Ufa, consegui espantar as abelhas!', '😅'],
+      failDialogue: ['As abelhas me picaram todo, isso doeu!', '🤕'],
+      failHeightLoss: 8, failResistanceLoss: 1,
+      villainName: null, villainPts: 2 // null = usa o "atacante atual" do painel
+    }
+  };
+
+  function startMashEvent(kind){
+    const cfg = MASH_CONFIG[kind];
+    state.mashEvent = {kind, needed: cfg.needed, count: 0, timeLeft: cfg.time};
+    document.getElementById('vote-banner').style.display = 'none';
+    document.getElementById('crow-banner').style.display = 'block';
+    document.getElementById('crow-title').textContent = cfg.title;
+    sfxMilestone();
+    screenShake();
+    setDialogue('Personagem', cfg.startDialogue[0], cfg.startDialogue[1]);
+    updateMashUI();
+  }
+  function updateMashUI(){
+    const me = state.mashEvent;
+    if(!me) return;
+    document.getElementById('crow-bar').style.width = Math.max(0, (me.count/me.needed*100)) + '%';
+    document.getElementById('crow-sub').textContent = me.count + ' / ' + me.needed + ' · ' + Math.max(0, me.timeLeft).toFixed(1) + 's';
+  }
+  function endMashEvent(success){
+    const cfg = MASH_CONFIG[state.mashEvent.kind];
+    document.getElementById('crow-banner').style.display = 'none';
+    document.getElementById('vote-banner').style.display = 'block';
+    if(success){
+      setDialogue('Personagem', cfg.successDialogue[0], cfg.successDialogue[1]);
+      sfxVoteWin();
+    } else {
+      state.height = Math.max(0, state.height - cfg.failHeightLoss);
+      state.resistance = Math.max(0, state.resistance - cfg.failResistanceLoss);
+      state.comboTimer = 0;
+      state.comboMultiplier = 1;
+      addVillainPoints(cfg.villainName || currentAttacker(), cfg.villainPts);
+      setDialogue('Personagem', cfg.failDialogue[0], cfg.failDialogue[1]);
+      sfxHit();
+      screenShake();
+    }
+    state.mashEvent = null;
+  }
+
+  // ---------- integração com o chat ao vivo do YouTube (opcional) ----------
+  // tudo aqui roda direto do navegador (sem servidor por trás), então a chave
+  // de API só existe na memória desta aba enquanto ela estiver aberta.
+  let ytApiKey = null;
+  let ytChatId = null;
+  let ytNextPageToken = null;
+  let ytPollTimer = null;
+  let ytPollIntervalMs = 4000;
+  let ytConnected = false;
+
+  function extractYouTubeVideoId(input){
+    const trimmed = (input || '').trim();
+    if(!trimmed) return null;
+    const urlMatch = trimmed.match(/(?:v=|youtu\.be\/|\/live\/|\/shorts\/)([a-zA-Z0-9_-]{6,})/);
+    if(urlMatch) return urlMatch[1];
+    if(!/[\/\s?]/.test(trimmed)) return trimmed; // já parece ser só o ID
+    return null;
+  }
+
+  async function safeJson(res){
+    try{ return await res.json(); }catch(e){ return null; }
+  }
+
+  function describeYouTubeError(status, body){
+    const reason = body && body.error && body.error.errors && body.error.errors[0] && body.error.errors[0].reason;
+    if(status === 403){
+      return 'A chave de API recusou o pedido — confira se a "YouTube Data API v3" está ativada nesse projeto do Google Cloud e se a chave não tem uma restrição de domínio/app diferente desta página.';
+    }
+    if(status === 400){
+      return 'Pedido inválido — confira se colou a chave certa e o link/ID da live corretamente.';
+    }
+    if(reason === 'liveChatEnded'){
+      return 'O chat dessa live já foi encerrado.';
+    }
+    return 'Não consegui falar com o YouTube agora (código ' + status + '). Tente de novo em alguns segundos.';
+  }
+
+  function setYtStatus(text, isError){
+    const setupEl = document.getElementById('setup-status');
+    if(setupEl && document.getElementById('setup-overlay').style.display !== 'none'){
+      setupEl.textContent = text;
+      setupEl.className = isError ? 'err' : '';
+    }
+    const panelEl = document.getElementById('yt-status-panel');
+    if(panelEl) panelEl.textContent = text;
+  }
+
+  // resolve o ID do vídeo pro liveChatId ativo daquela transmissão
+  async function connectYouTube(apiKey, videoInput){
+    const videoId = extractYouTubeVideoId(videoInput);
+    if(!videoId){
+      throw new Error('Não consegui identificar o ID do vídeo — cole o link completo da live ou só o ID.');
+    }
+    const url = 'https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id='
+      + encodeURIComponent(videoId) + '&key=' + encodeURIComponent(apiKey);
+    const res = await fetch(url);
+    const body = await safeJson(res);
+    if(!res.ok){
+      throw new Error(describeYouTubeError(res.status, body));
+    }
+    const item = body && body.items && body.items[0];
+    const chatId = item && item.liveStreamingDetails && item.liveStreamingDetails.activeLiveChatId;
+    if(!chatId){
+      throw new Error('Esse vídeo não parece estar em uma live ativa agora (ou o chat já foi encerrado).');
+    }
+    return chatId;
+  }
+
+  function handleYouTubeChatMessage(item){
+    const text = item && item.snippet && item.snippet.displayMessage;
+    const name = (item && item.authorDetails && item.authorDetails.displayName) || 'Chat';
+    if(!text) return;
+    const trimmed = text.trim();
+    if(['1', '2', '3'].includes(trimmed) && !state.voteResolving){
+      const opt = state.voteOptions[parseInt(trimmed, 10) - 1];
+      if(opt) registerVote(opt.id, name);
+    }
+  }
+
+  function scheduleNextYtPoll(ms){
+    clearTimeout(ytPollTimer);
+    ytPollTimer = setTimeout(pollYouTubeChat, ms);
+  }
+
+  async function pollYouTubeChat(){
+    if(!ytChatId || !ytApiKey) return;
+    try{
+      let url = 'https://www.googleapis.com/youtube/v3/liveChat/messages?liveChatId='
+        + encodeURIComponent(ytChatId) + '&part=snippet,authorDetails&key=' + encodeURIComponent(ytApiKey);
+      if(ytNextPageToken) url += '&pageToken=' + encodeURIComponent(ytNextPageToken);
+      const res = await fetch(url);
+      if(!res.ok){
+        setYtStatus('⚠ Perdi a conexão com o chat do YouTube — tentando de novo...', true);
+        scheduleNextYtPoll(5000);
+        return;
+      }
+      const body = await safeJson(res);
+      if(body){
+        ytNextPageToken = body.nextPageToken || ytNextPageToken;
+        ytPollIntervalMs = Math.max(2000, body.pollingIntervalMillis || ytPollIntervalMs);
+        (body.items || []).forEach(handleYouTubeChatMessage);
+      }
+      setYtStatus('🟢 Conectado ao chat do YouTube — os votos 1/2/3 do chat já valem!');
+      scheduleNextYtPoll(ytPollIntervalMs);
+    }catch(e){
+      setYtStatus('⚠ Erro de rede falando com o YouTube — tentando de novo...', true);
+      scheduleNextYtPoll(5000);
+    }
+  }
+
+  function disconnectYouTube(){
+    ytApiKey = null;
+    ytChatId = null;
+    ytNextPageToken = null;
+    ytConnected = false;
+    clearTimeout(ytPollTimer);
+    document.getElementById('yt-disconnect-btn').style.display = 'none';
+    setYtStatus('⚪ Desconectado — voltando ao modo manual (clique/1-2-3 e o campo "Atacante atual").');
+  }
+  document.getElementById('yt-disconnect-btn').addEventListener('click', disconnectYouTube);
+
+  // ---------- painel do streamer: fala e forçar eventos ----------
+  function sendDialogueFromPanel(){
+    const input = document.getElementById('dialogue-input');
+    const face = document.getElementById('dialogue-face').value || '🙂';
+    const text = input.value.trim();
+    if(!text) return;
+    setDialogue('Personagem', text, face);
+    input.value = '';
+    input.blur(); // devolve o foco pro jogo na hora — senão as setas continuam "presas" na caixa de texto
+  }
+  document.getElementById('send-dialogue').addEventListener('click', sendDialogueFromPanel);
+  document.getElementById('dialogue-input').addEventListener('keydown', e => {
+    e.stopPropagation();
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      sendDialogueFromPanel();
+    } else if(e.key === 'Escape'){
+      e.target.blur(); // desiste de digitar e volta o controle pro jogo sem enviar nada
+    }
+  });
+
+  function forceEvent(id){
+    if(id === 'branch' || id === 'wind' || id === 'ice' || id === 'invert' || id === 'bees'){
+      unleashHazard(id);
+    } else if(id === 'branchBoth'){
+      unleashHazardBoth('branch');
+    } else if(id === 'windBoth'){
+      unleashHazardBoth('wind');
+    } else if(id === 'block'){
+      triggerBlock();
+    } else if(id === 'grow'){
+      growTree();
+    } else if(id === 'squirrel'){
+      applySquirrel();
+    } else if(id === 'owl'){
+      applyOwl();
+    } else if(id === 'storm'){
+      triggerStorm();
+    }
+  }
+  document.querySelectorAll('[data-force]').forEach(btn => {
+    btn.addEventListener('click', () => forceEvent(btn.getAttribute('data-force')));
+  });
+
+  // ---------- input ----------
+  const keys = {};
+  const charItemIds = ['jump', 'grip', 'shield', 'rope', 'adrenaline', 'allyBird', 'doublePoints'];
+  const chatItemIds = ['branch', 'wind', 'ice', 'invert', 'bees', 'branchBoth', 'windBoth', 'block', 'grow', 'squirrel', 'owl', 'storm'];
+  let selectedCharIndex = 0;
+  let selectedChatIndex = 0;
+
+  function isShopOpen(which){
+    return !document.getElementById(which === 'char' ? 'shop-char' : 'shop-chat').classList.contains('closed');
+  }
+  function anyShopOpen(){
+    return isShopOpen('char') || isShopOpen('chat');
+  }
+  function updateSelectionHighlight(which){
+    const shopEl = document.getElementById(which === 'char' ? 'shop-char' : 'shop-chat');
+    const idx = which === 'char' ? selectedCharIndex : selectedChatIndex;
+    const items = shopEl.querySelectorAll('.shop-item');
+    items.forEach((el, i) => el.classList.toggle('selected', i === idx));
+  }
+  function moveSelection(which, dir){
+    const len = which === 'char' ? charItemIds.length : chatItemIds.length;
+    if(which === 'char'){
+      selectedCharIndex = (selectedCharIndex + dir + len) % len;
+    } else {
+      selectedChatIndex = (selectedChatIndex + dir + len) % len;
+    }
+    updateSelectionHighlight(which);
+  }
+
+  window.addEventListener('keydown', e => {
+    // não deixa as teclas do jogo dispararem enquanto o streamer digita no painel
+    const tag = document.activeElement && document.activeElement.tagName;
+    if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    keys[e.key] = true;
+    if(e.key === 'p' || e.key === 'P'){
+      buyCharItem(charItemIds[selectedCharIndex]);
+    }
+    if(e.key === 'ç' || e.key === 'Ç'){
+      buyChatItem(chatItemIds[selectedChatIndex]);
+    }
+    if(e.key === 'a' || e.key === 'A'){
+      toggleShop('char');
+    }
+    if(e.key === 'd' || e.key === 'D'){
+      toggleShop('chat');
+    }
+    if(e.key === 'ArrowLeft'){
+      state.side = state.invertTimer > 0 ? 1 : -1;
+    }
+    if(e.key === 'ArrowRight'){
+      state.side = state.invertTimer > 0 ? -1 : 1;
+    }
+    // enquanto uma loja está aberta, ↑/↓ e W/S mexem na seleção do que vai ser comprado
+    if(e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W'){
+      if(isShopOpen('char')) moveSelection('char', -1);
+      if(isShopOpen('chat')) moveSelection('chat', -1);
+    }
+    if(e.key === 'ArrowDown' || e.key === 's' || e.key === 'S'){
+      if(isShopOpen('char')) moveSelection('char', 1);
+      if(isShopOpen('chat')) moveSelection('chat', 1);
+    }
+    // votação também aceita as teclas 1, 2, 3
+    if(['1','2','3'].includes(e.key) && !state.voteResolving){
+      const idx = parseInt(e.key, 10) - 1;
+      const opt = state.voteOptions[idx];
+      if(opt) registerVote(opt.id, 'Chat');
+    }
+    // corvo gigante / enxame de abelhas: aperta E repetidamente pra espantar
+    if((e.key === 'e' || e.key === 'E') && state.mashEvent){
+      state.mashEvent.count++;
+      playTone(700 + state.mashEvent.count*20, 0.05, 'square', 0.08);
+    }
+  });
+  window.addEventListener('keyup', e => keys[e.key] = false);
+
+  // ---------- shops: abrir/fechar (e redimensionar o mapa da árvore) ----------
+  function updateGridColumns(){
+    const leftClosed = document.getElementById('shop-char').classList.contains('closed');
+    const rightClosed = document.getElementById('shop-chat').classList.contains('closed');
+    const leftW = leftClosed ? '32px' : '150px';
+    const rightW = rightClosed ? '32px' : '150px';
+    document.getElementById('playzone').style.gridTemplateColumns = `${leftW} 1fr ${rightW}`;
+  }
+
+  // posição vertical do Personagem, compartilhada entre o desenho e a colisão
+  // dos perigos — antes eram dois valores diferentes (o hazard "acertava" bem
+  // acima de onde o Personagem realmente aparecia). Também deixamos ele mais
+  // pra baixo, longe da caixa de votação, pra sobrar espaço de reação real.
+  function characterCenterY(){
+    return H * 0.7;
+  }
+
+  function resizeCanvas(){
+    const rect = document.getElementById('tree-area').getBoundingClientRect();
+    const newW = Math.max(1, Math.round(rect.width));
+    const newH = Math.max(1, Math.round(rect.height));
+    if(newW !== canvas.width) canvas.width = newW;
+    if(newH !== canvas.height) canvas.height = newH;
+    W = canvas.width;
+    H = canvas.height;
+  }
+
+  function toggleShop(which){
+    const el = document.getElementById(which === 'char' ? 'shop-char' : 'shop-chat');
+    const btn = document.getElementById(which === 'char' ? 'toggle-shop-char' : 'toggle-shop-chat');
+    const closed = el.classList.toggle('closed');
+    btn.textContent = closed ? '▸' : '▾';
+    updateGridColumns();
+    resizeCanvas();
+  }
+  document.getElementById('toggle-shop-char').addEventListener('click', () => toggleShop('char'));
+  document.getElementById('toggle-shop-chat').addEventListener('click', () => toggleShop('chat'));
+  window.addEventListener('resize', resizeCanvas);
+
+  document.querySelectorAll('.shop.left .shop-item').forEach((el, i) => {
+    el.addEventListener('click', () => {
+      selectedCharIndex = i;
+      updateSelectionHighlight('char');
+    });
+  });
+  document.querySelectorAll('.shop.right .shop-item').forEach((el, i) => {
+    el.addEventListener('click', () => {
+      selectedChatIndex = i;
+      updateSelectionHighlight('chat');
+    });
+  });
+  updateSelectionHighlight('char');
+  updateSelectionHighlight('chat');
+
+  // usado tanto pela loja do chat quanto pelos botões de "forçar evento" do
+  // painel — nasce como um hazard caindo, sem mexer no timer da votação
+  function unleashHazard(id){
+    addVillainPoints(currentAttacker(), 1);
+    spawnDialogueFor(id);
+    spawnHazardVisual(id);
+  }
+
+  // versão "dois lados" dos perigos mais caros — não dá pra desviar trocando de lado
+  function unleashHazardBoth(id){
+    addVillainPoints(currentAttacker(), 2);
+    const label = id === 'branch' ? 'um galho enorme cobrindo os dois lados' : 'uma ventania cobrindo os dois lados';
+    setDialogue('Personagem', 'Cuidado, vem ' + label + ' — não vai ter pra onde desviar dessa!', '😬');
+    spawnHazardVisual(id, {bothSides: true});
+  }
+
+  function applyAllyBird(){
+    state.nextVoteReduction = -4; // negativo = ganha tempo, em vez de perder
+    setDialogue('Personagem', 'Um pássaro aliado vai atrasar a próxima votação, um respiro!', '🐦');
+  }
+
+  function triggerStorm(){
+    addVillainPoints(currentAttacker(), 3);
+    setDialogue('Personagem', 'Uma tempestade cobrindo os dois lados tá vindo, socorro!', '😨');
+    sfxMilestone();
+    screenShake();
+    ['branch', 'wind', 'ice'].forEach((t, i) => {
+      setTimeout(() => spawnHazardVisual(t, {bothSides: true}), i * 350);
+    });
+  }
+
+  const CHAR_ITEM_COSTS = {jump:3, grip:3, shield:4, rope:3, adrenaline:3, allyBird:4, doublePoints:5};
+  function buyCharItem(id){
+    const cost = CHAR_ITEM_COSTS[id] ?? 3;
+    if(id === 'rope' && state.hasRope){
+      setDialogue('Personagem', 'Já tô com a corda de segurança presa, não precisa comprar de novo!', '😌');
+      return;
+    }
+    if(state.charPoints < cost){
+      setDialogue('Personagem', 'Preciso de mais pontos pra isso...', '😅');
+      return;
+    }
+    state.charPoints -= cost;
+    sfxBuy();
+    if(id === 'jump'){
+      state.charBuffMult += 0.15;
+      setDialogue('Personagem', 'Boa, agora eu subo mais rápido!', '💪');
+    } else if(id === 'grip'){
+      state.maxResistance += 1;
+      state.resistance += 1;
+      setDialogue('Personagem', 'Firmei bem as mãos, aguento mais golpes.', '🧗');
+    } else if(id === 'shield'){
+      state.shieldCharges += 1;
+      updateBuffBadges();
+      setDialogue('Personagem', 'Comprei um escudo! Ele bloqueia o próximo golpe.', '🛡');
+    } else if(id === 'rope'){
+      state.hasRope = true;
+      setDialogue('Personagem', 'Agora, se eu cair, perco bem menos altura!', '🪢');
+    } else if(id === 'adrenaline'){
+      state.height += 8;
+      setDialogue('Personagem', 'Adrenalina! Subi um pedaço na hora!', '⚡');
+    } else if(id === 'allyBird'){
+      applyAllyBird();
+    } else if(id === 'doublePoints'){
+      state.doublePointsTimer = 6;
+      setDialogue('Personagem', 'Pontos em dobro por uns segundos, bora aproveitar!', '✨');
+    }
+  }
+
+  function buyChatItem(id){
+    const cost = CHAT_ITEM_COSTS[id] ?? 2;
+    if(state.chatPoints < cost){
+      setDialogue('Personagem', 'Rá, o chat ainda não tem pontos pra isso!', '😏');
+      return;
+    }
+    state.chatPoints -= cost;
+    sfxBuy();
+    if(id === 'branch' || id === 'wind' || id === 'ice' || id === 'invert' || id === 'bees'){
+      unleashHazard(id);
+    } else if(id === 'branchBoth'){
+      unleashHazardBoth('branch');
+    } else if(id === 'windBoth'){
+      unleashHazardBoth('wind');
+    } else if(id === 'block'){
+      triggerBlock();
+    } else if(id === 'grow'){
+      growTree();
+    } else if(id === 'squirrel'){
+      applySquirrel();
+    } else if(id === 'owl'){
+      applyOwl();
+    } else if(id === 'storm'){
+      triggerStorm();
+    }
+  }
+
+  // ---------- main loop ----------
+  let last = performance.now();
+  let loopRunning = false;
+  function loop(now){
+    if(!loopRunning) return; // reset pediu pra parar — não agenda mais nenhum frame
+    const dt = Math.min((now - last)/1000, 0.05);
+    last = now;
+
+    if(state.introPlaying){
+      state.introElapsed += dt;
+      if(state.introElapsed >= INTRO_DURATION){
+        state.introPlaying = false;
+        document.getElementById('vote-banner').style.display = 'block';
+        newVoteWindow(); // só começa a votação (e o cronômetro corre a partir daqui) depois da chegada
+        setDialogue('Personagem', 'Cheguei! Bora subir essa árvore!', '🙂');
+      }
+      draw();
+      updateHud();
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    // ↑ acelera gradualmente, ↓ freia gradualmente — só quando nenhuma loja está aberta
+    // (com loja aberta, essas mesmas teclas navegam a seleção de compra)
+    const shopsOpen = anyShopOpen();
+    if(!shopsOpen && keys['ArrowUp']){
+      state.speedLevel = Math.min(2.2, state.speedLevel + dt*1.2);
+    } else if(!shopsOpen && keys['ArrowDown']){
+      state.speedLevel = Math.max(0.3, state.speedLevel - dt*1.2);
+    } else if(!shopsOpen){
+      state.speedLevel += (1 - state.speedLevel) * dt * 0.6;
+    }
+
+    if(state.won || state.timeUp){
+      updateConfetti(dt);
+      draw();
+      updateHud();
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    // cronômetro da escalada — corre sempre, mesmo durante corvo/nocaute, pra
+    // valer como um limite justo tanto pro Personagem quanto pro chat
+    state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+    if(state.timeRemaining <= 0){
+      state.timeUp = true;
+      sfxTimeUp();
+      if(!state.sessionSaved) endSession();
+      recordMatchResult('chat');
+      setDialogue('Personagem', '⏰ O tempo acabou! Hoje o chat levou a melhor... mas eu volto!', '😩');
+      draw();
+      updateHud();
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    // timers de buffs/debuffs temporários — sempre correm em tempo real
+    if(state.iceTimer > 0) state.iceTimer = Math.max(0, state.iceTimer - dt);
+    if(state.invertTimer > 0) state.invertTimer = Math.max(0, state.invertTimer - dt);
+    if(state.doublePointsTimer > 0) state.doublePointsTimer = Math.max(0, state.doublePointsTimer - dt);
+    updateFloatingTexts(dt);
+
+    // recuperação passiva: 1 de resistência a cada 12s, até o teto atual
+    if(state.resistance < state.maxResistance){
+      state.resistanceRegenTimer += dt;
+      if(state.resistanceRegenTimer >= 12){
+        state.resistanceRegenTimer -= 12;
+        state.resistance = Math.min(state.maxResistance, state.resistance + 1);
+      }
+    } else {
+      state.resistanceRegenTimer = 0;
+    }
+
+    // renda passiva pequena do chat, pra sempre sobrar pontos suficientes pra
+    // pelo menos os perigos mais baratos aparecerem como opção de voto
+    state.chatIncomeTimer += dt;
+    if(state.chatIncomeTimer >= 8){
+      state.chatIncomeTimer -= 8;
+      state.chatPoints += 1;
+    }
+
+    // evento de marco de altura (corvo gigante) — dispara antes de mover o personagem
+    if(!state.mashEvent){
+      const milestoneIndex = Math.floor(state.height / state.milestoneStep);
+      if(milestoneIndex > state.lastMilestone){
+        state.lastMilestone = milestoneIndex;
+        if(tryConsumeShield()){
+          setDialogue('Personagem', 'Um corvo gigante ia atacar, mas meu escudo bloqueou!', '🛡');
+          sfxBuy();
+        } else {
+          startMashEvent('crow');
+        }
+      }
+    }
+
+    if(state.mashEvent){
+      const me = state.mashEvent;
+      me.timeLeft -= dt;
+      updateMashUI();
+      if(me.count >= me.needed){
+        endMashEvent(true);
+      } else if(me.timeLeft <= 0){
+        endMashEvent(false);
+      }
+      // enquanto o evento está ativo, o personagem fica parado — nem sobe, nem cai
+    } else if(state.resistance > 0){
+      let speed = state.climbSpeed * state.charBuffMult * state.speedLevel;
+      if(state.iceTimer > 0){
+        speed *= 0.55; // casca de gelo: escalada bem mais lenta enquanto durar
+      }
+      if(state.knockback > 0){
+        speed *= 0.15;
+        state.knockback -= dt;
+      }
+      if(state.blockSide !== null){
+        if(state.side === state.blockSide){
+          speed *= 0.04; // galho bloqueador: quase não sobe até trocar de lado
+        } else {
+          setDialogue('Personagem', 'Passei trocando de lado, esse galho não me pega mais!', '😅');
+          state.blockSide = null;
+          state.blockWarned = false;
+        }
+      }
+
+      // combo: quanto mais tempo sem apanhar, maior o multiplicador de pontos
+      state.comboTimer += dt;
+      state.comboMultiplier = Math.min(3, 1 + Math.floor(state.comboTimer/5)*0.25);
+
+      const pointsMult = state.comboMultiplier * (state.doublePointsTimer > 0 ? 2 : 1);
+      state.height += speed * dt / 10;
+      state.charPoints += speed*dt*0.02*pointsMult;
+      state.treeScrollOffset += speed * dt;
+
+      if(state.height >= state.treeHeightLimit){
+        state.height = state.treeHeightLimit;
+        state.won = true;
+        state.victoryVariant = Math.floor(Math.random() * VICTORY_VARIANTS.length);
+        state.victoryStartTime = performance.now() / 1000;
+        spawnConfetti();
+        sfxVictory();
+        if(!state.sessionSaved) endSession();
+        recordMatchResult('char');
+        const variant = VICTORY_VARIANTS[state.victoryVariant];
+        setDialogue('Personagem', variant.dialogue, variant.face);
+      }
+    } else {
+      // 3º golpe: se o jogador tiver pontos suficientes, o jogo se "salva"
+      // sozinho gastando os pontos em vez de aplicar a penalidade cheia
+      const SAVE_COST = 6;
+      if(state.charPoints >= SAVE_COST){
+        state.charPoints -= SAVE_COST;
+        state.resistance = state.maxResistance;
+        state.knockback = 1;
+        state.comboTimer = 0;
+        state.comboMultiplier = 1;
+        spawnFloatingText('Salvo! -6 pts 😅', '#e8c15a');
+        setDialogue('Personagem', 'Quase caí! Gastei uns pontos mas consegui me segurar a tempo.', '😅');
+        sfxBuy();
+      } else {
+        setDialogue('Personagem', 'Não aguento mais... vou cair!', '😵');
+        state.resistance = state.maxResistance;
+        state.height = Math.max(0, state.height - (state.hasRope ? 2 : 5));
+        state.knockback = 2;
+        state.comboTimer = 0;
+        state.comboMultiplier = 1;
+      }
+    }
+
+    if(!state.mashEvent){
+      state.voteTimer -= dt;
+      const timerEl = document.getElementById('vote-timer');
+      if(timerEl) timerEl.textContent = Math.max(0, Math.ceil(state.voteTimer));
+      document.getElementById('vote-bar').style.width = Math.max(0,(state.voteTimer/state.voteTimeTotal*100)) + '%';
+      if(state.voteTimer <= 0){
+        resolveVote();
+      }
+    }
+
+    updateHazards(dt);
+
+    draw();
+    updateHud();
+    updateGhostUI();
+    requestAnimationFrame(loop);
+  }
+
+  // parallax de folhagem ao fundo, em camadas com velocidades diferentes —
+  // paleta e composição pensadas a partir de referências reais de floresta em
+  // pixel art (copas em silhueta escurecida ao fundo, luz quente filtrando)
+  function drawCanopyLayer(trunkX, trunkW, depth, color, speed, count, baseSize, alpha){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for(let i=0;i<count;i++){
+      const seed = i*97.13 + depth*13.7;
+      const spanY = H + 200;
+      const baseY = ((seed*41) % spanY + spanY) % spanY;
+      const yy = ((baseY + state.treeScrollOffset*speed) % spanY + spanY) % spanY - 100;
+      const xSide = (i % 2 === 0) ? -1 : 1;
+      const spread = 46 + (i % 4) * 30 + depth*22;
+      const x = W/2 + xSide*(trunkW/2 + spread + Math.sin(seed)*20);
+      const r = baseSize + (i % 3) * 9;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, yy, r, r*0.72, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    const trunkW = 46;
+    const trunkX = W/2 - trunkW/2;
+
+    // luz quente vinda de cima (sol filtrando pela copa)
+    const glow = ctx.createRadialGradient(W/2, H*0.1, 6, W/2, H*0.15, W*0.7);
+    glow.addColorStop(0, 'rgba(255,222,160,.20)');
+    glow.addColorStop(1, 'rgba(255,222,160,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0,0,W,H);
+
+    // copas em 3 camadas de parallax (fundo -> frente), sempre atrás do tronco
+    drawCanopyLayer(trunkX, trunkW, 0, '#213a20', 0.12, 7, 46, 0.55);
+    drawCanopyLayer(trunkX, trunkW, 1, '#2c4d29', 0.24, 7, 40, 0.7);
+    drawCanopyLayer(trunkX, trunkW, 2, '#385c2e', 0.4, 6, 34, 0.85);
+
+    // tronco com sombreado (gradiente lateral) pra dar volume, em vez de cor lisa
+    const trunkGrad = ctx.createLinearGradient(trunkX, 0, trunkX+trunkW, 0);
+    trunkGrad.addColorStop(0, '#5c4128');
+    trunkGrad.addColorStop(0.32, '#4a3423');
+    trunkGrad.addColorStop(0.7, '#3a2a1a');
+    trunkGrad.addColorStop(1, '#2a1e12');
+    ctx.fillStyle = trunkGrad;
+    ctx.fillRect(trunkX, 0, trunkW, H);
+    ctx.fillStyle = '#3a2a1a';
+    for(let i=0;i<12;i++){
+      const y = ((i*40 + state.treeScrollOffset) % (H+40) + (H+40)) % (H+40) - 40;
+      ctx.fillRect(trunkX+4, y, trunkW-8, 6);
+    }
+    // nós na madeira, também rolando com o scroll
+    ctx.fillStyle = 'rgba(20,14,8,.4)';
+    for(let i=0;i<4;i++){
+      const y = ((i*140 + 55 + state.treeScrollOffset) % (H+140) + (H+140)) % (H+140) - 140;
+      const kx = trunkX + 12 + (i%2)*20;
+      ctx.beginPath();
+      ctx.ellipse(kx, y, 4, 7, 0.3, 0, Math.PI*2);
+      ctx.fill();
+    }
+    // bark texture lines
+    ctx.strokeStyle = 'rgba(0,0,0,.25)';
+    ctx.lineWidth = 2;
+    for(let i=0;i<8;i++){
+      const x = trunkX + 6 + i*5;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+
+    // galhos laterais (decorativos, rolam com a árvore) — agora com folhagem em
+    // camadas (sombra + base + brilho) em vez de retângulo + círculo lisos
+    for(let i=0;i<6;i++){
+      const y = ((i*90 + state.treeScrollOffset*0.8) % (H+90) + (H+90)) % (H+90) - 90;
+      const side = i % 2 === 0 ? -1 : 1;
+      const bx = trunkX + (side<0? -34:trunkW);
+      const cx = trunkX + (side<0? -34:trunkW+34);
+      ctx.fillStyle = '#2e4e29';
+      ctx.fillRect(bx, y, 34, 10);
+      ctx.beginPath(); ctx.ellipse(cx, y+6, 21, 17, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#355c30';
+      ctx.beginPath(); ctx.ellipse(cx - side*4, y+3, 17, 13, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#4f7a44';
+      ctx.beginPath(); ctx.ellipse(cx - side*8, y-2, 9, 7, 0, 0, Math.PI*2); ctx.fill();
+    }
+
+    // hazard visuals — galho e vento nascem no topo e descem junto com a árvore
+    // até colidir com o Personagem, depois continuam descendo e somem na base.
+    // hx = posição horizontal alvo: um lado específico, ou centralizado com um
+    // anel vermelho pulsante quando o perigo atinge os dois lados (não dá pra desviar)
+    const tNow = performance.now() / 1000;
+    state.hazards.forEach(h => {
+      // fade suave só na entrada (topo) e na saída (base), pra não aparecer/sumir seco
+      const fadeIn = Math.min(1, Math.max(0, (h.y + 90) / 60));
+      const fadeOut = Math.min(1, Math.max(0, (H + 60 - h.y) / 60));
+      const alpha = Math.min(fadeIn, fadeOut) * (h.hit ? (h.dodged ? 0.85 : 0.55) : 1);
+      const hx = W/2 + h.side * (trunkW/2 + 34);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if(h.side === 0){
+        // perigo "duplo" — anel de aviso, sinaliza que não dá pra desviar
+        ctx.save();
+        ctx.globalAlpha = alpha * (0.5 + 0.4*Math.sin(tNow*5));
+        ctx.strokeStyle = '#ff5b3d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hx, h.y, 24, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if(h.type === 'branch'){
+        const wobble = Math.sin(tNow*6) * 3;
+        ctx.translate(hx, h.y);
+        ctx.rotate(wobble * 0.02);
+        // sombra suave
+        ctx.fillStyle = 'rgba(0,0,0,.25)';
+        ctx.beginPath(); ctx.ellipse(0, 14, 44, 6, 0, 0, Math.PI*2); ctx.fill();
+        // galho (twig)
+        ctx.strokeStyle = '#6b4a28';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-44, 6); ctx.lineTo(44, -6); ctx.stroke();
+        ctx.strokeStyle = '#4e3620';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-44, 6); ctx.lineTo(44, -6); ctx.stroke();
+        // folhas em cachos
+        const leafSpots = [[-32,4],[-12,-4],[10,0],[30,-8]];
+        leafSpots.forEach(([lx,ly]) => {
+          ctx.fillStyle = '#385c2e';
+          ctx.beginPath(); ctx.ellipse(lx, ly-2, 11, 7, 0.5, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = '#6a9a52';
+          ctx.beginPath(); ctx.ellipse(lx-3, ly-4, 6, 4, 0.5, 0, Math.PI*2); ctx.fill();
+        });
+      } else if(h.type === 'wind'){
+        const baseAlpha = alpha;
+        ctx.strokeStyle = 'rgba(188,220,240,.85)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        for(let i=0;i<5;i++){
+          const yy = h.y - 46 + i*15;
+          ctx.globalAlpha = baseAlpha * (0.4 + 0.4*Math.sin(tNow*5 + i*1.3));
+          ctx.beginPath();
+          ctx.moveTo(hx - 95, yy);
+          ctx.quadraticCurveTo(hx - 25, yy - 16, hx + 65, yy + 8);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = baseAlpha;
+        ctx.font = '16px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(210,235,250,.9)';
+        ctx.fillText('💨', hx + 70, h.y - 20);
+      } else if(h.type === 'ice'){
+        ctx.translate(hx, h.y);
+        ctx.fillStyle = 'rgba(180,225,245,.85)';
+        ctx.beginPath();
+        ctx.moveTo(0, -16); ctx.lineTo(14, 0); ctx.lineTo(0, 16); ctx.lineTo(-14, 0);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.8)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.font = '14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('🧊', 0, 5);
+      } else if(h.type === 'invert'){
+        const spin = tNow * 3;
+        ctx.translate(hx, h.y);
+        ctx.rotate(spin);
+        ctx.font = 'bold 20px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#c98fe0';
+        ctx.fillText('🔀', 0, 6);
+      } else if(h.type === 'bees'){
+        ctx.translate(hx, h.y);
+        for(let i=0;i<5;i++){
+          const ang = tNow*5 + i*1.2;
+          const bx = Math.cos(ang)*10;
+          const by = Math.sin(ang*1.4)*7;
+          ctx.fillStyle = '#f4c430';
+          ctx.beginPath(); ctx.ellipse(bx, by, 3, 2, ang, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    });
+
+    // galho bloqueador — barreira listrada de aviso, grudada no lado travado, com brilho pulsante
+    if(state.blockSide !== null){
+      const s2 = state.blockSide;
+      const bx = W/2 + s2*(trunkW/2 + 30);
+      const pulse = 0.55 + 0.45*Math.sin(tNow*4);
+      ctx.save();
+      ctx.translate(bx, characterCenterY());
+      ctx.rotate(s2 * 0.3);
+      // sombra
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      ctx.fillRect(-36, 10, 72, 6);
+      // barra listrada estilo aviso
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-36, -9, 72, 18);
+      ctx.clip();
+      ctx.fillStyle = '#d97757';
+      ctx.fillRect(-36, -9, 72, 18);
+      ctx.fillStyle = 'rgba(36,26,20,.85)';
+      for(let sx = -50; sx < 50; sx += 13){
+        ctx.beginPath();
+        ctx.moveTo(sx, -9); ctx.lineTo(sx+7, -9);
+        ctx.lineTo(sx-5, 9); ctx.lineTo(sx-12, 9);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-36, -9, 72, 18);
+      ctx.restore();
+
+      // ícone de alerta pulsante
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.font = 'bold 18px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('⚠', bx, characterCenterY() - 22);
+      ctx.restore();
+    }
+
+    // corvo gigante ou enxame de abelhas — sobrevoa o personagem enquanto o evento está ativo
+    if(state.mashEvent && state.mashEvent.kind === 'crow'){
+      const cw = 0.4 + 0.6*Math.abs(Math.sin(tNow*3));
+      ctx.save();
+      ctx.translate(W/2, characterCenterY() - 90);
+      ctx.fillStyle = 'rgba(20,16,14,.92)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-22, 0); ctx.lineTo(-42, -14*cw); ctx.lineTo(-14, -2); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(22, 0); ctx.lineTo(42, -14*cw); ctx.lineTo(14, -2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath(); ctx.arc(16, -3, 2, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    } else if(state.mashEvent && state.mashEvent.kind === 'bees'){
+      ctx.save();
+      ctx.translate(W/2, characterCenterY() - 90);
+      for(let i=0;i<9;i++){
+        const ang = tNow*4 + i*0.7;
+        const bx = Math.cos(ang)*(14+i*2);
+        const by = Math.sin(ang*1.3)*(10+i);
+        ctx.fillStyle = '#f4c430';
+        ctx.beginPath(); ctx.ellipse(bx, by, 3, 2, ang, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = 'rgba(20,16,14,.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(bx-2, by); ctx.lineTo(bx+2, by); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // character clinging sideways to the trunk — flips side with ← / →
+    const s = state.side; // -1 esquerda, 1 direita
+    const cy = characterCenterY();
+    // encosta o corpo bem junto ao tronco, do lado escolhido
+    const cx = W/2 + s*(trunkW/2 + 10);
+
+    if(state.introPlaying){
+      drawIntroAnimation(tNow, cx, cy);
+    } else {
+    const swing = Math.sin(state.height*0.9) * 3; // balanço da escalada
+    const armSwing = Math.sin(state.height*0.9);
+    const blinking = (Math.sin(tNow*0.7) > 0.985); // pisca de vez em quando
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // sombra de contato no tronco
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 14, 5, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.scale(s, 1); // espelha o desenho pro lado escolhido
+
+    // perna de trás (mais longe da câmera)
+    ctx.fillStyle = '#3a2e20';
+    ctx.fillRect(-4, 6 + swing, 7, 15);
+    // braço de trás, esticado agarrando o tronco acima
+    ctx.fillStyle = '#e8c15a';
+    ctx.fillRect(-6 - 8*Math.max(0,-armSwing), -18 - swing, 8, 6);
+
+    // corpo (perfil, virado pro tronco) com leve sombreado pra dar volume
+    ctx.fillStyle = '#e8c15a';
+    ctx.fillRect(-9, -20, 16, 20);
+    ctx.fillStyle = 'rgba(0,0,0,.16)';
+    ctx.fillRect(-9, -20, 6, 20); // sombra do lado de trás
+    ctx.fillStyle = 'rgba(255,240,200,.35)';
+    ctx.fillRect(5, -20, 2, 20); // luz de contorno do lado da frente
+
+    // bandana/lenço — pequeno detalhe de identidade visual, cor ember
+    ctx.fillStyle = '#d97757';
+    ctx.fillRect(-9, -21, 16, 4);
+
+    // cabeça virada pro tronco (levemente arredondada)
+    ctx.fillStyle = '#e8c15a';
+    ctx.beginPath();
+    ctx.moveTo(-8, -21);
+    ctx.arcTo(7, -21, 7, -34, 4);
+    ctx.arcTo(7, -34, -8, -34, 4);
+    ctx.lineTo(-8, -21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(-8, -34, 15, 5); // cabelo/boné
+    ctx.fillStyle = '#241a14';
+    if(!blinking){
+      ctx.fillRect(4, -27, 3, 3); // olho voltado pro tronco
+    } else {
+      ctx.fillRect(3, -26, 4, 1); // olho fechado (piscada)
+    }
+
+    // perna da frente
+    ctx.fillStyle = '#4a3a2a';
+    ctx.fillRect(2, 4 - swing, 7, 16);
+    // braço da frente, esticado agarrando o tronco acima
+    ctx.fillStyle = '#e8c15a';
+    ctx.fillRect(2 + 8*Math.max(0,armSwing), -20 + swing, 8, 6);
+
+    ctx.restore();
+
+    if(state.won){
+      drawVictoryFlair(cx, cy, tNow);
+      drawConfetti();
+    } else if(state.timeUp){
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '22px monospace';
+      ctx.fillText('⏰', cx, cy - 60 + Math.sin(tNow*2)*3);
+      ctx.restore();
+    } else {
+      // resistance pips acima do personagem (escala com o teto atual de resistência)
+      const pipCount = Math.min(6, state.maxResistance);
+      for(let i=0;i<pipCount;i++){
+        ctx.fillStyle = i < state.resistance ? '#e8635a' : 'rgba(255,255,255,.15)';
+        ctx.fillRect(cx - (pipCount*6) + i*12, cy - 48, 8, 8);
+      }
+
+      // indicador de velocidade atual
+      ctx.fillStyle = 'rgba(244,236,216,.8)';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('velocidade: ' + state.speedLevel.toFixed(1) + 'x', W/2, H - 12);
+    }
+    }
+
+    drawFloatingTexts(cx, cy);
+
+    drawAmbientLeaves(tNow);
+
+    // vinheta pra dar profundidade e focar o olhar no centro da cena
+    const vg = ctx.createRadialGradient(W/2, H/2, H*0.28, W/2, H/2, H*0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.32)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // folhinhas soltas flutuando pela cena — puramente decorativo, atmosfera
+  function drawAmbientLeaves(tNow){
+    if(state.particles.length === 0){
+      for(let i=0;i<14;i++){
+        state.particles.push({
+          xBase: Math.random()*W,
+          seed: Math.random()*1000,
+          speed: 0.25 + Math.random()*0.35,
+          size: 2.5 + Math.random()*3,
+          hue: Math.random() < 0.5 ? '#8fae5a' : '#d9b25a'
+        });
+      }
+    }
+    ctx.save();
+    state.particles.forEach(p => {
+      const spanY = H + 60;
+      const y = ((p.seed*53 + state.treeScrollOffset*p.speed) % spanY + spanY) % spanY - 30;
+      const x = p.xBase + Math.sin(tNow*0.6 + p.seed)*16;
+      ctx.globalAlpha = 0.35 + 0.25*Math.sin(tNow*2 + p.seed);
+      ctx.fillStyle = p.hue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tNow*0.8 + p.seed);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.size, p.size*0.6, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  let gameStarted = false;
+  const INTRO_DURATION = 1.8; // segundos da animação de chegada
+  function startGame(){
+    if(gameStarted) return;
+    gameStarted = true;
+    loopRunning = true;
+    last = performance.now();
+    document.getElementById('menu-overlay').style.display = 'none';
+    resizeCanvas();
+    state.introPlaying = true;
+    state.introElapsed = 0;
+    document.getElementById('vote-banner').style.display = 'none';
+    setDialogue('Personagem', 'Lá vou eu! Segura essa árvore que eu chego!', '🏃');
+    requestAnimationFrame(loop);
+    if(ytConnected) pollYouTubeChat();
+  }
+
+  // reseta o estado do jogo do zero e volta pro menu — em vez de recarregar a
+  // página inteira, o que perderia a conexão com o chat do YouTube já feita
+  function resetToMenu(){
+    loopRunning = false; // para o loop antigo — sem isso ele continuaria rodando escondido atrás do menu
+    Object.assign(state, getInitialState());
+    applyTimeLimit();
+    loadGhost();
+    gameStarted = false;
+
+    // limpa pedacinhos de UI que não se atualizam sozinhos no próximo frame
+    document.getElementById('vote-banner').style.display = 'block';
+    document.getElementById('crow-banner').style.display = 'none';
+    document.getElementById('attacker-name').value = '';
+    updateVillainList();
+    updateGhostUI();
+    updateHud();
+    setDialogue('Personagem', 'Bora subir essa árvore!', '🙂');
+
+    showMenuOverlay();
+  }
+
+  function showMenuOverlay(){
+    document.getElementById('setup-overlay').style.display = 'none';
+    document.getElementById('menu-connection-status').textContent = ytConnected
+      ? '🟢 Conectado ao chat do YouTube — os votos 1/2/3 do chat já valem'
+      : '⚪ Modo offline — vote você mesmo com clique ou 1/2/3';
+    const matchScore = loadMatchScore();
+    document.getElementById('menu-score-char').textContent = matchScore.char || 0;
+    document.getElementById('menu-score-chat').textContent = matchScore.chat || 0;
+    const ghostEl = document.getElementById('menu-ghost-text');
+    if(ghostEl){
+      ghostEl.textContent = state.ghostTarget === null
+        ? 'Nenhuma sessão anterior salva ainda — essa vai ser a primeira meta registrada.'
+        : ('🎯 Meta a bater: ' + state.ghostTarget + ' pts (placar de vilões da live passada).');
+    }
+    const list = document.getElementById('menu-villain-list');
+    const lastVillains = loadLastVillains();
+    list.innerHTML = lastVillains.length
+      ? lastVillains.map(([name, pts]) => `<li><span class="villain-name">${escapeHtml(name)}</span><span class="villain-pts">${pts} pts</span></li>`).join('')
+      : '<li class="villain-empty">Nenhum registro salvo ainda.</li>';
+    document.getElementById('menu-overlay').style.display = 'flex';
+  }
+  document.getElementById('menu-start-btn').addEventListener('click', startGame);
+
+  document.getElementById('setup-offline-btn').addEventListener('click', () => {
+    showMenuOverlay();
+  });
+
+  document.getElementById('setup-toggle-key').addEventListener('click', () => {
+    const input = document.getElementById('setup-api-key');
+    input.type = input.type === 'password' ? 'text' : 'password';
+  });
+
+  document.getElementById('setup-connect-btn').addEventListener('click', async () => {
+    const key = document.getElementById('setup-api-key').value.trim();
+    const video = document.getElementById('setup-video-id').value.trim();
+    const connectBtn = document.getElementById('setup-connect-btn');
+    if(!key || !video){
+      setYtStatus('Preencha a chave e o link/ID da live antes de conectar (ou clique em "Jogar offline").', true);
+      return;
+    }
+    connectBtn.disabled = true;
+    setYtStatus('🔄 Conectando ao chat da sua live...', false);
+    try{
+      const chatId = await connectYouTube(key, video);
+      ytApiKey = key;
+      ytChatId = chatId;
+      ytConnected = true;
+      document.getElementById('yt-disconnect-btn').style.display = 'block';
+      setYtStatus('🟢 Conectado! Preparando o menu...', false);
+      setTimeout(() => {
+        showMenuOverlay();
+      }, 500);
+    }catch(err){
+      setYtStatus('❌ ' + err.message, true);
+      connectBtn.disabled = false;
+    }
+  });
+
+})();
+</script>
+
+</body>
+</html>
